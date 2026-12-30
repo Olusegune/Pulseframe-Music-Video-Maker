@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { useEffect, useState } from "react";
 import { api, errorText, type FeelOptions } from "./api";
 
@@ -13,13 +14,13 @@ export function ShotCycle({ dir, shot }: { dir: string; shot: string }) {
   const by = (kind: "walk" | "dance") => opts.cycles.filter((c) => c.kind === kind);
   return (
     <div className="sr-cycle">
-      <label className="field"><span>Walk or dance loop</span>
-        <select className="text-input" value={now} onChange={(e) => change(e.target.value)} aria-label="Walk or dance loop">
-          <option value="">None</option>
-          <optgroup label="Walks">{by("walk").map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}</optgroup>
-          <optgroup label="Dance loops">{by("dance").map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}</optgroup>
+      <label className="field"><span>{t("Walk or dance loop")}</span>
+        <select className="text-input" value={now} onChange={(e) => change(e.target.value)} aria-label={t("Walk or dance loop")}>
+          <option value="">{t("None")}</option>
+          <optgroup label={t("Walks")}>{by("walk").map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}</optgroup>
+          <optgroup label={t("Dance loops")}>{by("dance").map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}</optgroup>
         </select></label>
-      <p className="dim sr-help">Optional: asks this shot's video for a repeating walk or dance step, one step on every beat of the song. Words only; nothing is rendered or charged.</p>
+      <p className="dim sr-help">{t("Optional: asks this shot's video for a repeating walk or dance step, one step on every beat of the song. Words only; nothing is rendered or charged.")}</p>
       {err && <div className="error-text" role="alert">{err}</div>}
     </div>
   );

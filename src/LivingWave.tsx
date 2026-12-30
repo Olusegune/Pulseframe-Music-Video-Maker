@@ -1,3 +1,4 @@
+import { t as tr } from "./i18n";
 import { useEffect, useRef } from "react";
 
 /**
@@ -97,5 +98,5 @@ export function LivingWave({ active = false, width = 360, height = 96 }: { activ
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
   }, [width, height]);
-  return <canvas ref={ref} className="living-wave" style={{ width, height }} role="img" aria-label="A song turning into a film frame: a waveform with a playhead sweeping across it" />;
+  return <canvas ref={ref} className="living-wave" style={{ width, height }} role="img" aria-label={tr("A song turning into a film frame: a waveform with a playhead sweeping across it")} />;
 }

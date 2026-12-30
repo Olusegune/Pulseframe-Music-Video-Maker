@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { useState } from "react";
 import { api, errorText } from "./api";
 
@@ -14,8 +15,8 @@ export function LockOverride({ dir, error, provider, model, onAllowed }: { dir: 
   };
   return (
     <div className="lock-override">
-      <button className="btn small" onClick={() => set({ image_override: { level, id, provider, model } })}>Use this model for {level} {id}</button>
-      <button className="btn small ghost" onClick={() => set({ image_policy: "adaptive" })}>Let me use any model in this project</button>
+      <button className="btn small" onClick={() => set({ image_override: { level, id, provider, model } })}>{t("Use this model for {level} {id}", { level: level, id: id })}</button>
+      <button className="btn small ghost" onClick={() => set({ image_policy: "adaptive" })}>{t("Let me use any model in this project")}</button>
       {problem && <div className="error-text">{problem}</div>}
     </div>
   );

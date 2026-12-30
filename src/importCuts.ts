@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 /** Pure helpers for the "Import a finished video" screen: the cuts the engine found, turned into shots a person can read and correct. */
 export type FoundCut = { frame: number; kind: "cut" | "dissolve" | "dip"; confidence: number };
 export const IMPORT_FPS = 24;
@@ -18,10 +19,10 @@ export const shotRanges = (cuts: FoundCut[], frames: number): { from: number; to
 /** A cut the person adds by hand (a time in seconds). Refused when it is outside the video or within 8 frames of another cut: no shot is shorter than that. */
 export const addCut = (cuts: FoundCut[], seconds: number, frames: number, fps = IMPORT_FPS): { cuts: FoundCut[]; error?: string } => {
   const frame = Math.round(seconds * fps);
-  if (!Number.isFinite(frame) || frame < 8 || frame > frames - 8) return { cuts, error: "Choose a time inside the video, at least a third of a second from its start and end." };
-  if ([0, ...cuts.map((c) => c.frame), frames].some((f) => Math.abs(f - frame) < 8)) return { cuts, error: "That is too close to another cut. A shot is at least a third of a second." };
+  if (!Number.isFinite(frame) || frame < 8 || frame > frames - 8) return { cuts, error: t("Choose a time inside the video, at least a third of a second from its start and end.") };
+  if ([0, ...cuts.map((c) => c.frame), frames].some((f) => Math.abs(f - frame) < 8)) return { cuts, error: t("That is too close to another cut. A shot is at least a third of a second.") };
   return { cuts: [...cuts, { frame, kind: "cut" as const, confidence: 1 }].sort((a, b) => a.frame - b.frame) };
 };
 
-export const kindWords = (c: FoundCut): string => c.kind === "dissolve" ? "a dissolve" : c.kind === "dip" ? "a dip to black" : "a hard cut";
+export const kindWords = (c: FoundCut): string => c.kind === "dissolve" ? t("a dissolve") : c.kind === "dip" ? t("a dip to black") : t("a hard cut");
 export const unsure = (c: FoundCut): boolean => c.confidence < 0.5;

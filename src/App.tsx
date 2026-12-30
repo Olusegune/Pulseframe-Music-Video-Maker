@@ -1,3 +1,4 @@
+import { t as tr } from "./i18n";
 import { Suspense, lazy, useCallback, useEffect, useState } from "react";
 import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { offerRecovery } from "./recover";
@@ -70,7 +71,7 @@ export default function App() {
     try {
       if (await api.isShow(dir)) { setView({ name: "show", dir: dir.replace(/[\\/]show\.json$/i, "") }); return; }
       if (dir.toLowerCase().endsWith(".pulse")) {   // one-file project: unpack it into the projects folder first
-        setToast("Unpacking the project…");
+        setToast(tr("Unpacking the project…"));
         dir = await api.openPulse(dir);
         setToast("");
       }
@@ -95,8 +96,8 @@ export default function App() {
     clearPending();
     try {
       const r = await api.presets<{ changed: string[] }>(dir, "apply", { stack });
-      say(r.changed.length ? "Your chosen presets are applied. Change or undo them under Shots, Presets." : "Your chosen presets matched what the project already has.");
-    } catch (e) { setError(`Your chosen presets could not be applied: ${errorText(e)}`); }
+      say(r.changed.length ? tr("Your chosen presets are applied. Change or undo them under Shots, Presets.") : tr("Your chosen presets matched what the project already has."));
+    } catch (e) { setError(tr("Your chosen presets could not be applied: {n}", { n: errorText(e) })); }
   }, [say]);
 
   // A project double-clicked in Explorer: at launch, or while the app is already open.
@@ -124,9 +125,9 @@ export default function App() {
     try {
       const dest = await saveDialog({ defaultPath: `${current.project.title}.pulse`, filters: [{ name: "PULSEFRAME project in one file", extensions: ["pulse"] }] });
       if (!dest) return;
-      setToast("Packing the project into one file…");
+      setToast(tr("Packing the project into one file…"));
       const r = await api.packProject(current.dir, dest, slim);
-      say(`Saved ${r.files} files as one .pulse (${(r.bytes / 1e6).toFixed(0)} MB)${notCarried(r.outside)}`, r.outside?.length ? 15000 : 1800);
+      say(tr("Saved {files} files as one .pulse ({n} MB){n2}", { files: r.files, n: (r.bytes / 1e6).toFixed(0), n2: notCarried(r.outside) }), r.outside?.length ? 15000 : 1800);
       await revealItemInDir(r.path).catch(() => {});
     } catch (e) { setError(errorText(e)); }
   };
@@ -140,19 +141,19 @@ export default function App() {
           case "settings": setSettings(true); break;
           case "help": setHelp(true); break;
           case "save":
-            if (current) { await api.saveProject(current.dir); await api.backups(current.dir, "backup", "saved").catch(() => {}); say("Saved"); }
-            else say("Open a project to save it.");
+            if (current) { await api.saveProject(current.dir); await api.backups(current.dir, "backup", "saved").catch(() => {}); say(tr("Saved")); }
+            else say(tr("Open a project to save it."));
             break;
           case "save_as": {
-            if (!current) { say("Open a project first."); break; }
+            if (!current) { say(tr("Open a project first.")); break; }
             const dest = await saveDialog({ defaultPath: `${current.project.title} copy.pulseframe`,
                                             filters: [{ name: "PULSEFRAME Project", extensions: ["pulseframe"] }] });
-            if (dest) { const dir = await api.saveProjectAs(current.dir, dest); await openProject(dir); say("Saved a copy"); }
+            if (dest) { const dir = await api.saveProjectAs(current.dir, dest); await openProject(dir); say(tr("Saved a copy")); }
             break;
           }
-          case "save_pulse": if (current) setPacking(true); else say("Open a project first."); break;
-          case "backups": if (current) setRestoring(true); else say("Open a project first."); break;
-          case "send_editor": if (current) setSending(true); else say("Open a project first."); break;
+          case "save_pulse": if (current) setPacking(true); else say(tr("Open a project first.")); break;
+          case "backups": if (current) setRestoring(true); else say(tr("Open a project first.")); break;
+          case "send_editor": if (current) setSending(true); else say(tr("Open a project first.")); break;
           case "reveal": if (current) await revealItemInDir(current.doc ?? current.dir); break;
           case "close": setView({ name: "home" }); break;
           default: window.dispatchEvent(new CustomEvent("pf-menu", { detail: id })); // studio-level items
@@ -166,11 +167,11 @@ export default function App() {
   }, [current, chooseProject, openProject, say, newProject]);
 
   return (
-    <Suspense fallback={<div className="toast glass mini" role="status">Loading…</div>}>
+    <Suspense fallback={<div className="toast glass mini" role="status">{tr("Loading…")}</div>}>
       {engine && !engine.ready && <EngineSetup gpu={engine.gpu} onReady={() => setEngine({ ...engine, ready: true })} />}
       {(!engine || engine.ready) && view.name === "home" && <Home onSong={(f) => newProject(f)} onNew={() => newProject()} onProduce={() => newProject(null, true)} onOpen={openProject}
                                                                      onShow={(d) => setView({ name: "show", dir: d })} onChooseProject={chooseProject} onSettings={() => setSettings(true)} onHelp={() => setHelp(true)}
-                                                                     onSample={async () => { setToast("Making the sample project…"); try { const d = await api.makeSample(); setToast(""); await openProject(d); } catch (e) { setToast(""); setError(errorText(e)); } }} />}
+                                                                     onSample={async () => { setToast(tr("Making the sample project…")); try { const d = await api.makeSample(); setToast(""); await openProject(d); } catch (e) { setToast(""); setError(errorText(e)); } }} />}
       {toast && <div className="toast glass mini" role="status">{toast}</div>}
       {view.name === "analysis" && <Analysis dir={view.dir} title={view.title}
                                              onDone={() => openProject(view.dir)} onBack={() => backFrom(view.dir)} />}
@@ -202,9 +203,9 @@ export default function App() {
       {sending && current && <SendToEditor dir={current.dir} onClose={() => setSending(false)} onExport={() => { setSending(false); window.dispatchEvent(new CustomEvent("pf-menu", { detail: "export" })); }} />}
       {packing && current && <PulseSheet dir={current.dir} onClose={() => setPacking(false)} onSave={(slim) => { setPacking(false); void savePulse(slim); }} />}
       {restoring && current && <BackupsSheet dir={current.dir} onClose={() => setRestoring(false)}
-                                             onRestored={() => { setRestoring(false); openProject(current.dir); say("Restored. The state before is kept as a backup."); }} />}
-      {error && <div className="toast glass" role="alert"><div className="t" style={{ color: "var(--error)" }}>Could not open</div>
-        <div className="s">{error}</div><div style={{ textAlign: "right", marginTop: 10 }}><button className="btn" onClick={() => setError("")}>OK</button></div></div>}
+                                             onRestored={() => { setRestoring(false); openProject(current.dir); say(tr("Restored. The state before is kept as a backup.")); }} />}
+      {error && <div className="toast glass" role="alert"><div className="t" style={{ color: "var(--error)" }}>{tr("Could not open")}</div>
+        <div className="s">{error}</div><div style={{ textAlign: "right", marginTop: 10 }}><button className="btn" onClick={() => setError("")}>{tr("OK")}</button></div></div>}
     </Suspense>
   );
 }

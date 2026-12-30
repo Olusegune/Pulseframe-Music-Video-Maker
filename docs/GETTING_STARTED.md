@@ -32,6 +32,8 @@ An AI program (Claude, ChatGPT) can look at the project and suggest changes from
 
 ## 0. First launch
 
+**Language.** Press the globe at the top of the Home screen and choose **English**, **한국어** or **简体中文**. The same choice is in *Settings → This computer → Language*. The app reloads in that language. What is sent to the picture and video models stays in English, your own writing is never translated, and preset, look and dance names, this guide and most messages from the engine are still in English. The translations have not been reviewed by a native speaker.
+
 The first time PULSEFRAME opens on a new computer it sets up its engine (the part that listens to songs, times lyrics and talks to the AI renderers). This is automatic, needs an internet connection, and happens only once: about 2 GB, or about 3 GB with an NVIDIA graphics card, which PULSEFRAME then uses to analyse songs faster. The first song you analyse also downloads the lyric-timing model once.
 
 ---
@@ -565,6 +567,12 @@ In **Model plans**, the fold **Video Director** reads each shot and judges it ag
 ### Picture look lock and generation history
 
 Two picture models draw the same character differently. Open **Plan & budget** and the fold **Picture look lock**: **Locked** (the default) makes every picture of the project (keyframes, hand fixes, asset sheets) with one model, the one you pinned under *Keyframe models*, or else the one that has made most of the project's pictures. A request for another model is refused before anything is sent or charged, with the way to allow it. **Controlled flexibility** also allows models you list. **Adaptive** allows any, and the history still records each change. To use a different model for one shot, scene or asset, choose it under *Allow another model for*; the exception is listed and can be stopped. Overnight runs and other background work follow the lock too, and it never switches a model or spends money by itself. Video models are not locked. Under the lock, **Generation history** lists every request: the model, who asked (you, an overnight run, a cheaper retry, the Supervisor), whether it changed model from the shot's last request, and any shot made twice on the same model within minutes (a possible double charge). Projects from before this version show "not recorded" for who asked.
+
+**When the lock refuses a model you picked,** two buttons appear under the message: **Use this model for** that shot (or asset), and **Let me use any model in this project**. Neither makes or charges anything; the price is still shown next.
+
+**When a picture has changed.** A shot that still uses an earlier picture of a character, set or prop says so on its keyframe panel, with **Use the new picture**. Switching is free; the keyframe changes when you make it again.
+
+**Meta's models.** Muse Video 2 (fal and Kie, 720p) and Muse Image 2 (fal) are in the lists. No plan picks them by itself, and neither has been rendered here yet.
 
 ### Quality, sound and where it is going
 
@@ -1424,7 +1432,7 @@ PULSEFRAME has no account, no server of its own and no usage tracking. Material 
 
 ## Updates
 
-**Settings → Updates → Check for updates** tells you whether a newer version exists and links to its download page. **Install** downloads the new version, closes the app, installs it and opens it again; nothing is installed until you press it, and a file that was not signed by PULSEFRAME's update key is refused. It will not start while renders are running. A copy without that key, and the portable zip, use the download page instead. **Check once a day** is on unless you switch it off (a check tells GitHub that this computer asked, and nothing else). When it is on and a newer version exists, a small amber **Update …** button appears on Home.
+**Settings → Updates → Check for updates** tells you whether a newer version exists and links to its download page. **Install** downloads the new version, closes the app, installs it and opens it again; nothing is installed until you press it, and a file that was not signed by PULSEFRAME's update key is refused. It will not start while renders are running. A copy without that key, and the portable zip, use the download page instead. **Check once a day** is on unless you switch it off (a check tells GitHub that this computer asked, and nothing else). While the project's repository is private, the check cannot see new versions and the download page does not open: install a newer version from the installer you are given. When it is on and a newer version exists, a small amber **Update …** button appears on Home.
 
 ## Keyboard shortcuts
 
@@ -1777,6 +1785,8 @@ Say what you want in your own words: *Direct it like Ryan Coogler*, *Make the se
 Open **B-roll** (press Ctrl+Shift+P and type B-roll). A B-roll *shot* is directed and made like any other shot (its pictures, takes, approvals and prices work as they always do; making one shows the price first). A *clip* only says where on the song that shot plays, over the main film.
 
 - **From a shot:** press **Add B-roll** under the player, or **Add B-roll over this shot** on the shot. The sheet then places whatever you choose over that shot.
+
+- **Your own prompt and a video to follow:** **Your own prompt** replaces the wording the app writes, and **Follow a video…** gives a reference-to-video model a clip to follow (some bill its seconds too). A cutaway with a take also has an **Upscale** button.
 - **Use one you already have:** **Your cutaways** lists every cutaway with a video or picture, videos first, placed or not. Play it there, find it by name, see where it already is on the song, and press **Put on the film at** the time shown.
 - **Add a cutaway:** type what it shows (and how many seconds) and press **Add at** the playhead time. The shot is made and placed in one step; nothing is rendered or charged.
 - **Move and trim by dragging:** drag a block along its track, drag either end to trim. Everything snaps to a quarter second. With a block selected, the arrow keys nudge it (Shift for a second) and Delete takes it off the film. Click an empty place on a track to move the playhead there. **+** and **−** zoom the timeline in on the selected clip.

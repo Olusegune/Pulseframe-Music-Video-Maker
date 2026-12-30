@@ -1,3 +1,4 @@
+import { t as tr } from "./i18n";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { api, errorText, type BoardShot, type Library, type RefItem } from "./api";
@@ -6,10 +7,10 @@ import { ShotCycle } from "./ShotCycle";
 import * as I from "./icons";
 
 const KINDS: Record<string, { label: string; icon: ReactNode }> = {
-  character: { label: "People", icon: <I.User size={13} /> }, wardrobe: { label: "Outfits", icon: <I.Shirt size={13} /> },
-  prop: { label: "Props", icon: <I.Cube size={13} /> }, set: { label: "Places", icon: <I.Mountain size={13} /> },
+  character: { label: tr("People"), icon: <I.User size={13} /> }, wardrobe: { label: tr("Outfits"), icon: <I.Shirt size={13} /> },
+  prop: { label: tr("Props"), icon: <I.Cube size={13} /> }, set: { label: tr("Places"), icon: <I.Mountain size={13} /> },
 };
-const FROM: Record<string, string> = { project: "whole project", scene: "this scene", shot: "this shot only", performer: "performs here" };
+const FROM: Record<string, string> = { project: tr("whole project"), scene: tr("this scene"), shot: tr("this shot only"), performer: tr("performs here") };
 
 /**
  * Which library pictures this one shot is shown to the model: turn any on or off, or put it back to automatic.
@@ -30,20 +31,20 @@ export function ShotRefs({ dir, shot, library, thumbs, want, onChanged }: {
   const act = async (f: () => Promise<unknown>) => { setBusy(true); setErr(""); try { await f(); onChanged(); } catch (e) { setErr(errorText(e)); } finally { setBusy(false); } };
   const toggle = (it: RefItem) => act(() => api.library(dir, "assign", { scope: "shot", key: shot.id, id: it.id, on: !on.has(it.id) }));
   const pickPose = () => act(async () => {
-    const file = await open({ multiple: false, filters: [{ name: "Pose picture", extensions: ["png", "jpg", "jpeg", "webp"] }] });
+    const file = await open({ multiple: false, filters: [{ name: tr("Pose picture"), extensions: ["png", "jpg", "jpeg", "webp"] }] });
     if (typeof file === "string") await api.library(dir, "pose_attach", { shot: shot.id, file });
   });
   const dropPose = () => act(() => api.library(dir, "pose_remove", { shot: shot.id }));
   const auto = () => act(async () => { for (const id of new Set([...(own.add ?? []), ...(own.remove ?? [])])) await api.library(dir, "reset", { scope: "shot", key: shot.id, id }); });
   return (
-    <Fold id="shotrefs" title="Pictures used in this shot" hint={`${on.size + (pose ? 1 : 0)} on`}>
+    <Fold id="shotrefs" title={tr("Pictures used in this shot")} hint={tr("{n} on", { n: on.size + (pose ? 1 : 0) })}>
     <div className="shotrefs">
-      {items.length > 0 && <p className="dim sr-help">Click a picture to turn it on or off for this shot.{changed && <> <button className="link" onClick={auto} disabled={busy}>Back to automatic</button></>}</p>}
-      <div className="sr-pose" role="group" aria-label="Pose picture">
+      {items.length > 0 && <p className="dim sr-help">{tr("Click a picture to turn it on or off for this shot.")}{changed && <> <button className="link" onClick={auto} disabled={busy}>{tr("Back to automatic")}</button></>}</p>}
+      <div className="sr-pose" role="group" aria-label={tr("Pose picture")}>
         {pose && thumbs[pose.files[0]] && <span className="sr-thumb" style={{ backgroundImage: `url("${api.mediaUrl(`${dir}/${thumbs[pose.files[0]]}`)}")` }} />}
-        <button className="btn sm" onClick={pickPose} disabled={busy} title="A picture of the body position this shot should show. It goes with this shot only and says: use only the pose, not the face, clothes or drawing style.">{pose ? "Change pose picture…" : "Add a pose picture…"}</button>
-        {pose && <button className="link" onClick={dropPose} disabled={busy}>Remove</button>}
-        <p className="dim sr-help">Optional: a picture of the body position this shot should show. Sent with this shot only, to copy the pose and nothing else. Nothing is rendered or charged.</p>
+        <button className="btn sm" onClick={pickPose} disabled={busy} title={tr("A picture of the body position this shot should show. It goes with this shot only and says: use only the pose, not the face, clothes or drawing style.")}>{pose ? tr("Change pose picture…") : tr("Add a pose picture…")}</button>
+        {pose && <button className="link" onClick={dropPose} disabled={busy}>{tr("Remove")}</button>}
+        <p className="dim sr-help">{tr("Optional: a picture of the body position this shot should show. Sent with this shot only, to copy the pose and nothing else. Nothing is rendered or charged.")}</p>
       </div>
       {shot && <ShotCycle dir={dir} shot={shot.id} />}
       {Object.entries(KINDS).map(([kind, k]) => {
@@ -56,10 +57,10 @@ export function ShotRefs({ dir, shot, library, thumbs, want, onChanged }: {
               const t = thumbs[it.files[0]];
               const src = on.get(it.id);
               return (
-                <button key={it.id} className={`sr-item ${src ? "on" : ""}`} onClick={() => toggle(it)} disabled={busy} aria-pressed={!!src} title={src ? `On (${FROM[src] ?? src}). Click to turn off for this shot.` : "Off. Click to use it in this shot."}>
+                <button key={it.id} className={`sr-item ${src ? "on" : ""}`} onClick={() => toggle(it)} disabled={busy} aria-pressed={!!src} title={src ? tr("On ({n}). Click to turn off for this shot.", { n: FROM[src] ?? src }) : tr("Off. Click to use it in this shot.")}>
                   <span className="sr-thumb" style={t ? { backgroundImage: `url("${api.mediaUrl(`${dir}/${t}`)}")` } : undefined} />
                   <span className="sr-name">{it.name}</span>
-                  <span className="sr-state">{src === "shot" ? FROM.shot : src ? "" : "off"}</span>
+                  <span className="sr-state">{src === "shot" ? FROM.shot : src ? "" : tr("off")}</span>
                   {src && <i className="sr-tick"><I.Check size={10} /></i>}
                 </button>);
             })}</div>

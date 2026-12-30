@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Sheet } from "./Sheet";
 import { api, errorText, type MotionCatalog, type MotionPlan } from "./api";
@@ -42,37 +43,37 @@ export function MotionSheet({ dir, onClose, onChanged, showcase }: { dir: string
     setBusy(true); setErr("");
     try {
       const r = await api.motion<{ made: number; replaced: number }>(dir, "apply", { preset: preset.id, options: toSend(preset, vals) });
-      setNote(`Made ${r.made} layer${r.made === 1 ? "" : "s"}${r.replaced ? `, replacing ${r.replaced}` : ""}. They are in the Layers panel, where you can change any of them.`);
+      setNote(t("Made {made} layer{n}{n2}. They are in the Layers panel, where you can change any of them.", { made: r.made, n: r.made === 1 ? "" : "s", n2: r.replaced ? t(", replacing {replaced}", { replaced: r.replaced }) : "" }));
       setPlan(null); await load(); onChanged?.();
     } catch (e) { setErr(errorText(e)); } finally { setBusy(false); }
   };
   const remove = async () => {
     if (!preset) return;
     setBusy(true); setErr("");
-    try { const r = await api.motion<{ removed: number }>(dir, "remove", { preset: preset.id }); setNote(`Took away ${r.removed} layer${r.removed === 1 ? "" : "s"}.`); setPlan(null); await load(); onChanged?.(); }
+    try { const r = await api.motion<{ removed: number }>(dir, "remove", { preset: preset.id }); setNote(t("Took away {removed} layer{n}.", { removed: r.removed, n: r.removed === 1 ? "" : "s" })); setPlan(null); await load(); onChanged?.(); }
     catch (e) { setErr(errorText(e)); } finally { setBusy(false); }
   };
 
   const kinds = ["lyrics", "title", "structure"];
   return (
-    <Sheet onDismiss={onClose} label="Motion" className="mtn-sheet">
+    <Sheet onDismiss={onClose} label={t("Motion")} className="mtn-sheet">
       <div className="rv-head">
-        <div><h2>Motion</h2><p className="sub">Animated lyrics, titles and section labels, made from your song. They become ordinary layers you can change by hand. You see what would be made first. Free.</p></div>
-        <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close /></button>
+        <div><h2>{t("Motion")}</h2><p className="sub">{t("Animated lyrics, titles and section labels, made from your song. They become ordinary layers you can change by hand. You see what would be made first. Free.")}</p></div>
+        <button className="icon-btn" onClick={onClose} aria-label={t("Close")}><I.Close /></button>
       </div>
       {err && <div className="error-text" role="alert">{err}</div>}
       {note && <div className="status-ok" role="status"><I.Check size={16} /> {note}</div>}
-      {!cat ? <p className="dim">Loading…</p> : <>
-        <p className="dim mtn-song">The song: {cat.song.lines} timed lyric line{cat.song.lines === 1 ? "" : "s"}, {cat.song.sections} section{cat.song.sections === 1 ? "" : "s"}{cat.song.tempo ? ", tempo known" : ", no tempo yet"}. This project has {cat.layers} of {cat.max_layers} layers.</p>
+      {!cat ? <p className="dim">{t("Loading…")}</p> : <>
+        <p className="dim mtn-song">{t("The song:")}{" "}{cat.song.lines}{" "}{t("timed lyric line")}{cat.song.lines === 1 ? "" : "s"}, {cat.song.sections}{" "}{t("section")}{cat.song.sections === 1 ? "" : "s"}{cat.song.tempo ? t(", tempo known") : t(", no tempo yet")}{t(". This project has")}{" "}{cat.layers}{" "}{t("of")}{" "}{cat.max_layers}{" "}{t("layers.")}</p>
         <div className="mtn-main">
           <div className="mtn-list">
             {kinds.map((k) => <section key={k} aria-label={KIND_LABEL[k]}><h3>{KIND_LABEL[k]}</h3>
               <ul>{cat.presets.filter((p) => p.kind === k).map((p) => (
                 <li key={p.id}><button className={`mtn-card ${pick === p.id ? "on" : ""}`} aria-pressed={pick === p.id} onClick={() => choose(p.id)}>
-                  <b>{p.name}</b>{cat.applied[p.id] ? <i className="mtn-on">in use · {cat.applied[p.id]}</i> : null}<span>{p.description}</span></button></li>))}</ul></section>)}
+                  <b>{p.name}</b>{cat.applied[p.id] ? <i className="mtn-on">{t("in use ·")}{" "}{cat.applied[p.id]}</i> : null}<span>{p.description}</span></button></li>))}</ul></section>)}
           </div>
           <div className="mtn-panel">
-            {!preset ? <p className="dim">Choose a preset on the left.</p> : <>
+            {!preset ? <p className="dim">{t("Choose a preset on the left.")}</p> : <>
               <h3>{preset.name}</h3>
               <p className="dim">{preset.description}</p>
               <div className="mtn-form">
@@ -87,20 +88,20 @@ export function MotionSheet({ dir, onClose, onChanged, showcase }: { dir: string
                   </label>))}
               </div>
               <div className="mtn-actions">
-                <button className="btn" disabled={busy || lacking.length > 0} title={lacking.length ? `Fill in: ${lacking.map((o) => o.label).join(", ")}` : undefined} onClick={show}>Show what it would make</button>
-                <button className="btn primary" disabled={busy || lacking.length > 0} onClick={apply}>Make the layers</button>
-                {!!cat.applied[preset.id] && <button className="btn" disabled={busy} onClick={remove}>Take them away</button>}
+                <button className="btn" disabled={busy || lacking.length > 0} title={lacking.length ? t("Fill in: {n}", { n: lacking.map((o) => o.label).join(", ") }) : undefined} onClick={show}>{t("Show what it would make")}</button>
+                <button className="btn primary" disabled={busy || lacking.length > 0} onClick={apply}>{t("Make the layers")}</button>
+                {!!cat.applied[preset.id] && <button className="btn" disabled={busy} onClick={remove}>{t("Take them away")}</button>}
               </div>
-              {plan && <section className="mtn-plan" aria-label="What it would make">
+              {plan && <section className="mtn-plan" aria-label={t("What it would make")}>
                 <h4>{planLine(plan.count, plan.replaces)}</h4>
                 {plan.notes.map((n) => <p key={n} className="dim">{n}</p>)}
                 <ul>{plan.sample.map((s, i) => <li key={i}><span>{s.kind === "text" ? s.text : s.kind}</span><i>{s.start.toFixed(1)}–{s.end.toFixed(1)} s · {s.anim}</i></li>)}</ul>
-                {plan.count > plan.sample.length && <p className="dim">…and {plan.count - plan.sample.length} more.</p>}
+                {plan.count > plan.sample.length && <p className="dim">{t("…and")}{" "}{plan.count - plan.sample.length}{" "}{t("more.")}</p>}
               </section>}
             </>}
           </div>
         </div>
-        <div className="rv-foot"><span className="dim">Nothing is made until you press Make the layers. To take one back, use Undo in the Layers panel.</span><div style={{ flex: 1 }} /><button className="btn primary" onClick={onClose}>Close</button></div>
+        <div className="rv-foot"><span className="dim">{t("Nothing is made until you press Make the layers. To take one back, use Undo in the Layers panel.")}</span><div style={{ flex: 1 }} /><button className="btn primary" onClick={onClose}>{t("Close")}</button></div>
       </>}
     </Sheet>
   );

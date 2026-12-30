@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { useEffect, useRef, useState } from "react";
 import { Sheet } from "./Sheet";
 import { ModelPicker } from "./ModelPicker";
@@ -64,7 +65,7 @@ export function ModelCompare({ dir, shot, jobs, keys, start, approved, onQueued,
   const quote = async (p: Pick): Promise<Quote> => {
     const [pre, est] = await Promise.all([api.renderPreview(dir, shot, p.provider, p.model, {}), api.renderEstimate(dir, [shot], p.provider, p.model, "video")]);
     return { title: pre.manifest.title, est, preview: pre, signature: signature(pre, est),
-      problem: pre.problems?.length ? pre.problems.join(", ") : est.native_blocked?.length ? "Makes no sound, and this shot is spoken by the model" : "" };
+      problem: pre.problems?.length ? pre.problems.join(", ") : est.native_blocked?.length ? t("Makes no sound, and this shot is spoken by the model") : "" };
   };
 
   useEffect(() => { let live = true; setCatalog([]); api.renderCatalog(provider).then((c) => live && setCatalog(c)).catch((e) => live && setErrors([errorText(e)])); return () => { live = false; }; }, [provider]);
@@ -95,7 +96,7 @@ export function ModelCompare({ dir, shot, jobs, keys, start, approved, onQueued,
       const fresh = await Promise.all(ready.map(quote));
       if (fresh.some((q, n) => q.problem || q.signature !== quotes[keyOf(ready[n])].signature)) {
         setQuotes((old) => ({ ...old, ...Object.fromEntries(ready.map((p, n) => [keyOf(p), fresh[n]])) }));
-        setErrors(["The inputs or prices changed. Review the updated comparison, then confirm again."]);
+        setErrors([t("The inputs or prices changed. Review the updated comparison, then confirm again.")]);
         setSending(false); return;
       }
     } catch (e) { setErrors([errorText(e)]); setSending(false); return; }
@@ -114,55 +115,55 @@ export function ModelCompare({ dir, shot, jobs, keys, start, approved, onQueued,
   };
 
   return (
-    <Sheet onDismiss={sending ? undefined : onClose} label={`Compare models for ${shot}`} className="mc-sheet">
-      <h2>Compare models · {shot}</h2>
+    <Sheet onDismiss={sending ? undefined : onClose} label={t("Compare models for {shot}", { shot: shot })} className="mc-sheet">
+      <h2>{t("Compare models · {shot}", { shot: shot })}</h2>
       {results.length > 0 && (
-        <div className="seg" role="group" aria-label="Compare view">
-          <button className={view === "pick" ? "on" : ""} onClick={() => setView("pick")}>Choose models</button>
-          <button className={view === "watch" ? "on" : ""} onClick={() => setView("watch")}>Side by side</button>
+        <div className="seg" role="group" aria-label={t("Compare view")}>
+          <button className={view === "pick" ? "on" : ""} onClick={() => setView("pick")}>{t("Choose models")}</button>
+          <button className={view === "watch" ? "on" : ""} onClick={() => setView("watch")}>{t("Side by side")}</button>
         </div>)}
       {view === "pick" ? <>
-        <p className="sub">The same shot and direction, rendered once on each model. Each one is a real, paid render. Supported inputs can differ: inspect each model below.</p>
-        <button className="btn ghost" disabled={sending} onClick={() => { asked.current.clear(); setQuotes({}); setRefresh((n) => n + 1); }}>Refresh inputs and prices</button>
-        <ul className="mc-list" aria-label="Models to compare">
+        <p className="sub">{t("The same shot and direction, rendered once on each model. Each one is a real, paid render. Supported inputs can differ: inspect each model below.")}</p>
+        <button className="btn ghost" disabled={sending} onClick={() => { asked.current.clear(); setQuotes({}); setRefresh((n) => n + 1); }}>{t("Refresh inputs and prices")}</button>
+        <ul className="mc-list" aria-label={t("Models to compare")}>
           {picks.map((p) => {
             const q = quotes[keyOf(p)];
             return (
               <li key={keyOf(p)}>
                 <div><b>{q?.title ?? p.model}</b> <span className="dim">{NAMES[p.provider]}</span>
-                  {q?.problem && <div className="error-text">{q.problem}. Left out.</div>}
-                  {q?.preview && <details><summary>Inputs for this model</summary>
-                    {(q.preview.references ?? []).length ? <div>{q.preview.references!.map((r, n) => <p key={n} className="dim">{r.label} · {r.media}{r.path ? ` · ${r.path}` : ""}</p>)}</div> : <p>No library references listed.</p>}
-                    {!!q.preview.dropped_references?.length && <p className="mp-warn">Not sent: {q.preview.dropped_references.join("; ")}</p>}
-                    <p className="dim">Different supported references or timing options can change the result. This compares outputs, not identical model capabilities.</p>
+                  {q?.problem && <div className="error-text">{t("{problem}. Left out.", { problem: q.problem })}</div>}
+                  {q?.preview && <details><summary>{t("Inputs for this model")}</summary>
+                    {(q.preview.references ?? []).length ? <div>{q.preview.references!.map((r, n) => <p key={n} className="dim">{r.label} · {r.media}{r.path ? ` · ${r.path}` : ""}</p>)}</div> : <p>{t("No library references listed.")}</p>}
+                    {!!q.preview.dropped_references?.length && <p className="mp-warn">{t("Not sent:")}{" "}{q.preview.dropped_references.join("; ")}</p>}
+                    <p className="dim">{t("Different supported references or timing options can change the result. This compares outputs, not identical model capabilities.")}</p>
                   </details>}</div>
-                <span className="num">{q ? (q.problem ? "—" : shotPrice(q.est, "price not published")) : "Checking price…"}</span>
-                <button className="icon-btn" disabled={sending} onClick={() => setPicks(picks.filter((x) => x !== p))} aria-label={`Remove ${q?.title ?? p.model}`}><I.Close size={14} /></button>
+                <span className="num">{q ? (q.problem ? "—" : shotPrice(q.est, t("price not published"))) : t("Checking price…")}</span>
+                <button className="icon-btn" disabled={sending} onClick={() => setPicks(picks.filter((x) => x !== p))} aria-label={t("Remove {n}", { n: q?.title ?? p.model })}><I.Close size={14} /></button>
               </li>);
           })}
         </ul>
         {picks.length < COMPARE_MAX && (
           <div className="mc-add">
-            <div className="seg" role="group" aria-label="Provider to add from">
+            <div className="seg" role="group" aria-label={t("Provider to add from")}>
               {usable.map((p) => <button key={p} className={provider === p ? "on" : ""} onClick={() => setProvider(p)}>{NAMES[p]}</button>)}
             </div>
-            <ModelPicker catalog={catalog} value="" label="Add a model" onChange={add} />
+            <ModelPicker catalog={catalog} value="" label={t("Add a model")} onChange={add} />
             {AUTO_MODEL[provider] && !picks.some((p) => keyOf(p) === keyOf({ provider, model: AUTO_MODEL[provider] })) &&
-              <button className="link" onClick={() => add(AUTO_MODEL[provider])}>Add the usual {NAMES[provider]} model</button>}
+              <button className="link" onClick={() => add(AUTO_MODEL[provider])}>{t("Add the usual")}{" "}{NAMES[provider]}{" "}{t("model")}</button>}
           </div>)}
         {ready.length > 0 && !checking && (
           <div className="cost" role="status">
-            <div className="cost-n num">{sum.unpriced === ready.length ? "Price not published" : `≈ $${sum.usd.toFixed(2)}`}</div>
-            <div className="dim">{ready.length} render{ready.length === 1 ? "" : "s"}.{sum.rough ? " Kie figures are estimated from what it charged before." : ""}
-              {sum.unpriced > 0 && sum.unpriced < ready.length ? ` Plus ${sum.unpriced} with no published price.` : ""}</div>
+            <div className="cost-n num">{sum.unpriced === ready.length ? t("Price not published") : `≈ $${sum.usd.toFixed(2)}`}</div>
+            <div className="dim">{ready.length}{" "}{t("render")}{ready.length === 1 ? "" : "s"}.{sum.rough ? t(" Kie figures are estimated from what it charged before.") : ""}
+              {sum.unpriced > 0 && sum.unpriced < ready.length ? t(" Plus {unpriced} with no published price.", { unpriced: sum.unpriced }) : ""}</div>
           </div>)}
       </> : <SideBySide dir={dir} shot={shot} jobs={results} approved={approved} onUse={onUse} />}
       {errors.map((e) => <div key={e} className="error-text" role="alert">{e}</div>)}
       <div className="sheet-actions">
-        <button className="btn ghost" onClick={onClose} disabled={sending}>Close</button>
+        <button className="btn ghost" onClick={onClose} disabled={sending}>{t("Close")}</button>
         {view === "pick" && <button className="btn primary" disabled={sending || checking || ready.length < 2} onClick={send}
-                                    title={ready.length < 2 ? "Choose at least two models" : undefined}>
-          {sending ? "Queuing…" : ready.length < 2 ? "Choose at least two models" : `Render ${ready.length} takes`}</button>}
+                                    title={ready.length < 2 ? t("Choose at least two models") : undefined}>
+          {sending ? t("Queuing…") : ready.length < 2 ? t("Choose at least two models") : t("Render {n} takes", { n: ready.length })}</button>}
       </div>
     </Sheet>
   );
@@ -189,19 +190,19 @@ function SideBySide({ dir, shot, jobs, approved, onUse }: { dir: string; shot: s
             <figure key={j.id} aria-label={`${NAMES[j.provider] ?? j.provider} ${name}`}>
               {j.state === "ready" && j.output && isVideo(j.output)
                 ? <video src={api.mediaUrl(`${dir}/${j.output}`)} muted playsInline preload="auto" onEnded={ended} />
-                : <div className="mc-wait">{ACTIVE.includes(j.state) ? <><span className="spin sm" /> Rendering…</> : j.error || "No video"}</div>}
+                : <div className="mc-wait">{ACTIVE.includes(j.state) ? <><span className="spin sm" />{" "}{t("Rendering…")}</> : j.error || t("No video")}</div>}
               <figcaption>
                 <span className="num">{name}</span><span className="dim">{NAMES[j.provider]}{j.cost != null ? ` · ${j.cost} ${j.cost_unit ?? ""}` : ""}</span>
-                {j.state === "ready" && (j.id === approved ? <span className="chip ready"><I.Check size={11} /> In the video</span>
-                  : <button className="btn small" disabled={busy} onClick={() => use(j)}>Use this one</button>)}
+                {j.state === "ready" && (j.id === approved ? <span className="chip ready"><I.Check size={11} />{" "}{t("In the video")}</span>
+                  : <button className="btn small" disabled={busy} onClick={() => use(j)}>{t("Use this one")}</button>)}
               </figcaption>
             </figure>);
         })}
       </div>
       <div className="mc-controls">
-        <button className="btn" onClick={play}><I.Play size={14} /> Play all from the start</button>
-        <button className="btn ghost" onClick={() => videos().forEach((v) => v.pause())}>Pause</button>
-        <span className="dim">Muted. Use Takes to hear one.</span>
+        <button className="btn" onClick={play}><I.Play size={14} />{" "}{t("Play all from the start")}</button>
+        <button className="btn ghost" onClick={() => videos().forEach((v) => v.pause())}>{t("Pause")}</button>
+        <span className="dim">{t("Muted. Use Takes to hear one.")}</span>
       </div>
       {err && <div className="error-text" role="alert">{err}</div>}
     </>

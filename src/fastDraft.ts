@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import type { Manifest } from "./api";
 
 /** Fast draft: look at a shot sooner. It swaps to a quicker sibling of the model only where one is known to do the same job (same family, same inputs, start and end frames included),
@@ -28,6 +29,6 @@ export const draftPinsKey = (on: boolean, manifest: Manifest | null, model: stri
 export function draftNote(provider: string, model: string, manifest: Manifest | null): string {
   const swap = draftModel(provider, model);
   const size = Object.values(lowestResolution(manifest))[0];
-  const parts = [swap ? `${swap.split("/").pop()} instead of ${model.split("/").pop()}` : "the same model", size ? `smallest size (${String(size)})` : "its usual size"];
-  return `Quick look: ${parts.join(", ")}.`;
+  const parts = [swap ? `${swap.split("/").pop()} instead of ${model.split("/").pop()}` : t("the same model"), size ? t("smallest size ({n})", { n: String(size) }) : t("its usual size")];
+  return t("Quick look: {n}.", { n: parts.join(", ") });
 }

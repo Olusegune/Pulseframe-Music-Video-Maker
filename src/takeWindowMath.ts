@@ -1,19 +1,20 @@
+import { t } from "./i18n";
 import type { FitChoice, FitRow } from "./api";
 
 export const MAX_SPEED = 4, MIN_SPEED = 0.5;
 export const TOLERANCE_S = 0.25;
 export type FitMode = "head" | "tail" | "window" | "speed";
-export const MODE_LABEL: Record<FitMode, string> = { head: "From the start", tail: "To the end", window: "From…", speed: "Fit by speed" };
+export const MODE_LABEL: Record<FitMode, string> = { head: t("From the start"), tail: t("To the end"), window: "From…", speed: t("Fit by speed") };
 
 /** What a shot shows of its take, in words: "0.0–2.5 s of 4.5 s", or "all of it, 1.6× faster". */
 export function describeUse(row: FitRow): string {
-  if (!row.take || !row.plan) return "no take yet";
+  if (!row.take || !row.plan) return t("no take yet");
   const take = row.take.seconds;
-  if (row.take.kind === "image" || row.take.kind === "own") return row.take.kind === "image" ? "a moving still" : "your clip, repeated to fill the shot";
+  if (row.take.kind === "image" || row.take.kind === "own") return row.take.kind === "image" ? t("a moving still") : t("your clip, repeated to fill the shot");
   const { in_s, used_s, speed, frozen_s } = row.plan;
   const to = in_s + used_s;
   const part = `${in_s.toFixed(1)}–${to.toFixed(1)} s of ${take.toFixed(1)} s`;
-  const fast = speed > 1.005 ? `, ${speed.toFixed(2)}× faster` : speed < 0.995 ? `, ${speed.toFixed(2)}× slower` : "";
+  const fast = speed > 1.005 ? t(", {n}× faster", { n: speed.toFixed(2) }) : speed < 0.995 ? t(", {n}× slower", { n: speed.toFixed(2) }) : "";
   return frozen_s > TOLERANCE_S ? `${part}${fast}; then holds the last picture for ${frozen_s.toFixed(1)} s` : `${part}${fast}`;
 }
 

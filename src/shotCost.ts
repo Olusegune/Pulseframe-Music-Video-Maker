@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import type { Version } from "./api";
 
 /** What has been spent on one shot, from the cost recorded on each of its takes and pictures. Kie reports credits and the others dollars, so the two are kept apart and never added together.
@@ -29,8 +30,8 @@ export function spendLabel(s: Spend): string | null {
 /** The sentence for the tooltip. */
 export function spendTitle(s: Spend, total?: Spend): string {
   const l = spendLabel(s);
-  if (!l) return "Nothing has been spent on this shot yet.";
+  if (!l) return t("Nothing has been spent on this shot yet.");
   const what = [s.videos ? `${s.videos} video take${s.videos === 1 ? "" : "s"}` : "", s.pictures ? `${s.pictures} picture${s.pictures === 1 ? "" : "s"}` : ""].filter(Boolean).join(" and ");
-  const all = total && spendLabel(total) ? ` The whole project so far: ${spendLabel(total)}.` : "";
-  return `Spent on this shot so far: ${l} (${what}). Credits are Kie.ai's; dollars are the other providers'${s.estimated ? " (≈ marks the estimate made when it was sent: that provider reports no price afterwards)" : ""}.${all}`;
+  const all = total && spendLabel(total) ? t(" The whole project so far: {n}.", { n: spendLabel(total) }) : "";
+  return t("Spent on this shot so far: {l} ({what}). Credits are Kie.ai's; dollars are the other providers'{n}.{all}", { l, what, n: s.estimated ? t(" (≈ marks the estimate made when it was sent: that provider reports no price afterwards)") : "", all });
 }

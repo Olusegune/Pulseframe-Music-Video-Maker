@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { Badge, lookGlyph } from "./glyphs";
 import { Sheet } from "./Sheet";
 import { useEffect, useMemo, useState } from "react";
@@ -59,15 +60,15 @@ export function LookPicker({ value, director, dir, onCancel, onSave, onRedraw }:
   });
 
   return (
-    <Sheet onDismiss={onCancel} label="Choose a look" className="look-sheet">
+    <Sheet onDismiss={onCancel} label={t("Choose a look")} className="look-sheet">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "start", gap: 12 }}>
           <div>
-            <h2>Look</h2>
-            <p className="sub">One style for the whole video. PULSEFRAME applies it to every shot automatically.</p>
+            <h2>{t("Look")}</h2>
+            <p className="sub">{t("One style for the whole video. PULSEFRAME applies it to every shot automatically.")}</p>
           </div>
-          <button className="icon-btn" onClick={onCancel} aria-label="Close"><I.Close /></button>
+          <button className="icon-btn" onClick={onCancel} aria-label={t("Close")}><I.Close /></button>
         </div>
-        <input className="text-input" placeholder="Search looks" value={q} onChange={(e) => setQ(e.target.value)} style={{ marginBottom: 14 }} />
+        <input className="text-input" placeholder={t("Search looks")} value={q} onChange={(e) => setQ(e.target.value)} style={{ marginBottom: 14 }} />
         <div className="look-scroll">
           {groups.map(([g, list]) => (
             <div key={g} className="look-group">
@@ -88,49 +89,49 @@ export function LookPicker({ value, director, dir, onCancel, onSave, onRedraw }:
         </div>
         <StrengthPicker value={strength} onChange={setStrength} />
         <label className="field" style={{ marginTop: 14, display: "block" }}>
-          <span className="lbl">Skin detail <span className="opt">Visible pores are for photographic looks</span></span>
+          <span className="lbl">{t("Skin detail")}{" "}<span className="opt">{t("Visible pores are for photographic looks")}</span></span>
           <select className="text-input" value={skin} onChange={(e) => setSkin(e.target.value)}>
-            <option value="">Follow the look</option>
-            <option value="on">Realistic skin texture</option>
-            <option value="off">Keep the look&apos;s own surfaces</option>
+            <option value="">{t("Follow the look")}</option>
+            <option value="on">{t("Realistic skin texture")}</option>
+            <option value="off">{t("Keep the look's own surfaces")}</option>
           </select>
         </label>
         {dir && onRedraw && sel === value.style && <LookCheckPanel dir={dir} onRedraw={onRedraw} />}
         <div className="field" style={{ marginTop: 14 }}>
-          <label htmlFor="look-notes">Your notes <span className="opt">Optional · added to every shot, e.g. “keep Sege's beard and linen shirt”</span></label>
+          <label htmlFor="look-notes">{t("Your notes")}{" "}<span className="opt">{t("Optional · added to every shot, e.g. “keep Sege's beard and linen shirt”")}</span></label>
           <input id="look-notes" className="text-input" value={notes} onChange={(e) => setNotes(e.target.value)} />
         </div>
         {director && chosen && (
           <div className="look-advanced">
             <div className="field">
-              <label htmlFor="look-prompt">Prompt wording <span className="opt">Sent with every shot · leave empty for the library wording</span></label>
+              <label htmlFor="look-prompt">{t("Prompt wording")}{" "}<span className="opt">{t("Sent with every shot · leave empty for the library wording")}</span></label>
               <textarea id="look-prompt" className="text-input" rows={3} placeholder={chosen.prompt} value={prompt} onChange={(e) => setPrompt(e.target.value)} />
             </div>
             <div className="field">
-              <label htmlFor="look-avoid">Avoid <span className="opt">Negative prompt when the model supports one</span></label>
+              <label htmlFor="look-avoid">{t("Avoid")}{" "}<span className="opt">{t("Negative prompt when the model supports one")}</span></label>
               <input id="look-avoid" className="text-input" placeholder={chosen.avoid} value={avoid} onChange={(e) => setAvoid(e.target.value)} />
             </div>
           </div>
         )}
         <div className="sheet-actions">
-          <button className="btn ghost" onClick={onCancel}>Cancel</button>
-          <button className="btn primary" onClick={save} disabled={!sel}>Use {chosen?.name ?? "this look"}</button>
+          <button className="btn ghost" onClick={onCancel}>{t("Cancel")}</button>
+          <button className="btn primary" onClick={save} disabled={!sel}>{t("Use")}{" "}{chosen?.name ?? t("this look")}</button>
         </div>
       </Sheet>
   );
 }
 
 const STRENGTHS: [LookStrength, string, string][] = [
-  ["subtle", "Subtle", "The look is a flavour. Your references and the script's own words weigh as much."],
-  ["standard", "Standard", "The look is held in every shot; wording that asks for a photograph is reworded."],
-  ["strict", "Strict", "The look wins over everything, including the reference pictures. Best for strong styles like claymation or pixel art."],
+  ["subtle", "Subtle", t("The look is a flavour. Your references and the script's own words weigh as much.")],
+  ["standard", "Standard", t("The look is held in every shot; wording that asks for a photograph is reworded.")],
+  ["strict", "Strict", t("The look wins over everything, including the reference pictures. Best for strong styles like claymation or pixel art.")],
 ];
 
 /** How firmly the look is held. Takes effect on the next take; nothing already made changes. */
 function StrengthPicker({ value, onChange }: { value: LookStrength; onChange: (s: LookStrength) => void }) {
   return (
     <div className="field look-strength" style={{ marginTop: 14 }}>
-      <span id="look-strength-label" className="lbl">How strictly <span className="opt">Applies to the next takes</span></span>
+      <span id="look-strength-label" className="lbl">{t("How strictly")}{" "}<span className="opt">{t("Applies to the next takes")}</span></span>
       <div className="seg" role="radiogroup" aria-labelledby="look-strength-label">
         {STRENGTHS.map(([id, label]) => (
           <button key={id} role="radio" aria-checked={value === id} className={value === id ? "on" : ""} onClick={() => onChange(id)}>{label}</button>
@@ -150,12 +151,12 @@ function LookCheckPanel({ dir, onRedraw }: { dir: string; onRedraw: (ids: string
   if (!c || c.look.family !== "stylised" || !c.items.length) return null;
   const n = c.redraw.length;
   return (
-    <div className="look-check" role="region" aria-label="Your pictures and this look">
-      <h4>Your pictures and this look</h4>
+    <div className="look-check" role="region" aria-label={t("Your pictures and this look")}>
+      <h4>{t("Your pictures and this look")}</h4>
       <p className={n ? "look-check-warn" : "dim"}>{c.advice}</p>
       <div className="look-check-actions">
-        {c.lead && <button className="btn sm" onClick={() => onRedraw([c.lead as string], true)}>Try {c.look.name} on {c.items.find((i) => i.id === c.lead)?.name ?? "your lead"}</button>}
-        {n > 0 && <button className="btn sm primary" onClick={() => onRedraw(c.redraw, false)}>Redraw {n} picture{n === 1 ? "" : "s"} in {c.look.name}…</button>}
+        {c.lead && <button className="btn sm" onClick={() => onRedraw([c.lead as string], true)}>{t("Try")}{" "}{c.look.name}{" "}{t("on")}{" "}{c.items.find((i) => i.id === c.lead)?.name ?? t("your lead")}</button>}
+        {n > 0 && <button className="btn sm primary" onClick={() => onRedraw(c.redraw, false)}>{t("Redraw")}{" "}{n}{" "}{t("picture")}{n === 1 ? "" : "s"}{" "}{t("in")}{" "}{c.look.name}…</button>}
       </div>
     </div>
   );

@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import type { Job } from "./api";
 
 /** What the Render queue shows: every job that is waiting, being made, or finished lately, with a plain phase, how long it has been going, and about how long is left. Pure: no clock, no network. */
@@ -8,7 +9,7 @@ export type Phase = "waiting" | "sending" | "rendering" | "done" | "failed" | "c
 export type QueueRow = { job: Job; phase: Phase; elapsed: number | null; fraction: number | null; etaS: number | null; label: string };
 export type QueueSummary = { rows: QueueRow[]; waiting: number; sending: number; rendering: number; active: number; done: QueueRow[]; failed: QueueRow[]; etaS: number | null; estUsd: number | null };
 
-export const KIND_LABEL: Record<string, string> = { video: "Video", image: "Keyframe", lipsync: "Lip-sync", asset: "Reference picture" };
+export const KIND_LABEL: Record<string, string> = { video: "Video", image: "Keyframe", lipsync: "Lip-sync", asset: t("Reference picture") };
 export const kindLabel = (j: Job) => KIND_LABEL[j.kind ?? "video"] ?? "Render";
 
 /** The usual time a model takes here: the middle one of its finished takes (from sent to ready). Needs at least one finished take; ignores absurd ones. */
@@ -33,13 +34,13 @@ export function phaseOf(j: Job): Phase {
   }
 }
 
-const PHASE_WORDS: Record<Phase, string> = { waiting: "Waiting its turn", sending: "Sending to the provider", rendering: "Rendering", done: "Ready", failed: "Failed", check: "Needs a check" };
+const PHASE_WORDS: Record<Phase, string> = { waiting: t("Waiting its turn"), sending: t("Sending to the provider"), rendering: "Rendering", done: "Ready", failed: "Failed", check: t("Needs a check") };
 
-const DETAIL_WORDS: Record<string, string> = { waiting: "in the provider's queue", generating: "being generated", queuing: "in the provider's queue", processing: "being generated" };
+const DETAIL_WORDS: Record<string, string> = { waiting: t("in the provider's queue"), generating: t("being generated"), queuing: t("in the provider's queue"), processing: t("being generated") };
 
 /** A waiting job the renderer is working on right now: its heartbeat is recent. */
 export const HEARTBEAT_S = 30;
-const SENDING_WORDS = { preparing: "Preparing to send", shrinking: "Making a smaller copy to send", uploading: "Uploading to the provider" };
+const SENDING_WORDS = { preparing: t("Preparing to send"), shrinking: t("Making a smaller copy to send"), uploading: t("Uploading to the provider") };
 export const beingSent = (j: Job, now: number) => (j.state === "queued" && j.sending && now - j.sending.t <= HEARTBEAT_S ? j.sending : null);
 
 export function rowFor(j: Job, jobs: Job[], now: number): QueueRow {
@@ -114,10 +115,10 @@ export function queueSentence(q: QueueSummary): string {
   const parts = [];
   const uploading = q.rows.filter((r) => r.phase === "sending" && r.job.state === "queued").length;      // not sent yet: still going up
   const making = q.rendering + q.sending - uploading;
-  if (making) parts.push(`${making} rendering`);
-  if (uploading) parts.push(`${uploading} uploading`);
-  if (q.waiting) parts.push(`${q.waiting} waiting`);
-  return parts.join(" · ") + (q.etaS != null && q.etaS > 0 ? ` · about ${fmtDuration(q.etaS)} left` : "");
+  if (making) parts.push(t("{n} rendering", { n: making }));
+  if (uploading) parts.push(t("{n} uploading", { n: uploading }));
+  if (q.waiting) parts.push(t("{n} waiting", { n: q.waiting }));
+  return parts.join(" · ") + (q.etaS != null && q.etaS > 0 ? t(" · about {n} left", { n: fmtDuration(q.etaS) }) : "");
 }
 
 /** The message when a batch settles: what came out. `since` is when the batch began (seconds). */
@@ -125,6 +126,6 @@ export function batchOutcome(all: Job[], since: number): { ready: number; failed
   const mine = all.filter((j) => j.updated >= since && j.state !== "dismissed");
   const ready = mine.filter((j) => j.state === "ready").length;
   const failed = mine.filter((j) => j.state === "failed" || j.state === "uncertain").length;
-  const text = !ready && !failed ? "Renders finished." : `Renders finished: ${ready} ready${failed ? `, ${failed} failed` : ""}.`;
+  const text = !ready && !failed ? t("Renders finished.") : t("Renders finished: {ready} ready{n}.", { ready, n: failed ? t(", {failed} failed", { failed }) : "" });
   return { ready, failed, text };
 }

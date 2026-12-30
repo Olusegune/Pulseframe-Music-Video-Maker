@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { useState } from "react";
 import { api, errorText, type StyleBibleRead } from "./api";
 import { keyframeLookChanged } from "./styleStale";
@@ -14,12 +15,12 @@ export function ShotLook({ dir, shotId, own, filmLook, sceneLook, onChanged }: {
   const inherited = own.styles.find((x) => x.id === sceneLook)?.name ?? filmLook;
   return (
     <div className="shot-look">
-      <label className="sb-field"><span>Look for this shot</span>
-        <select aria-label="Look for this shot" value={mine} onChange={(e) => set(e.target.value)}>
-          <option value="">Same as its {sceneLook !== filmLook ? "scene" : "film"} ({inherited})</option>
+      <label className="sb-field"><span>{t("Look for this shot")}</span>
+        <select aria-label={t("Look for this shot")} value={mine} onChange={(e) => set(e.target.value)}>
+          <option value="">{t("Same as its")}{" "}{sceneLook !== filmLook ? t("scene") : t("film")} ({inherited})</option>
           {own.styles.filter((x) => x.id !== sceneLook).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
         </select></label>
-      <p className="dim sb-line">{mine ? "This shot is made in its own look. Pictures and takes already made are left as they are." : "Pictures and takes already made are never re-rendered when a look changes."}</p>
+      <p className="dim sb-line">{mine ? t("This shot is made in its own look. Pictures and takes already made are left as they are.") : t("Pictures and takes already made are never re-rendered when a look changes.")}</p>
       {err && <div className="error-text" role="alert">{err}</div>}
     </div>
   );
@@ -35,7 +36,7 @@ export function KeyframeLook({ dir, shotId, own, filmLook, sceneLook, now, madeI
     <div className="kf-look">
       <ShotLook dir={dir} shotId={shotId} own={own} filmLook={filmLook} sceneLook={sceneLook} onChanged={onChanged} />
       {keyframeLookChanged(madeIn, now) && (
-        <div className="flag" role="status"><I.Alert size={14} /><span>The picture below was made in <b>{name(madeIn!)}</b>, and this shot is now <b>{name(now)}</b>. Make a new keyframe to match it (the price is shown first); the old one stays in the versions.</span></div>)}
+        <div className="flag" role="status"><I.Alert size={14} /><span>{t("The picture below was made in")}{" "}<b>{name(madeIn!)}</b>{t(", and this shot is now")}{" "}<b>{name(now)}</b>{t(". Make a new keyframe to match it (the price is shown first); the old one stays in the versions.")}</span></div>)}
     </div>
   );
 }

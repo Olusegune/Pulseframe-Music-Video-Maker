@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 /** Workspaces: named arrangements of the panels that already exist (inspector, assistant, timeline), plus the person's own saved ones.
  *  A workspace only sets which panels are open; the project, its shots and Simple or Director mode run on the same data whichever one is chosen.
  *  Only the Director workspace sets the mode. Pure, so the choices can be tested without a screen; storage is guarded because it can be missing or damaged. */
@@ -6,10 +7,10 @@ export type Layout = { inspector: boolean; assistant: boolean; timeline: Timelin
 export type WorkspaceId = "studio" | "cinema" | "editing" | "director";
 
 export const WORKSPACES: Record<WorkspaceId, { label: string; note: string; layout: Layout }> = {
-  studio: { label: "Studio", note: "Balanced: viewer, inspector and timeline", layout: { inspector: true, assistant: false, timeline: "full" } },
-  cinema: { label: "Cinema", note: "The film first: inspector away, timeline low", layout: { inspector: false, assistant: false, timeline: "compact" } },
-  editing: { label: "Editing", note: "Timeline and media; side panels away", layout: { inspector: false, assistant: false, timeline: "full" } },
-  director: { label: "Director", note: "Every creative control: inspector open, Director Mode", layout: { inspector: true, assistant: false, timeline: "full", director: true } },
+  studio: { label: t("Studio"), note: t("Balanced: viewer, inspector and timeline"), layout: { inspector: true, assistant: false, timeline: "full" } },
+  cinema: { label: t("Cinema"), note: t("The film first: inspector away, timeline low"), layout: { inspector: false, assistant: false, timeline: "compact" } },
+  editing: { label: t("Editing"), note: t("Timeline and media; side panels away"), layout: { inspector: false, assistant: false, timeline: "full" } },
+  director: { label: t("Director"), note: t("Every creative control: inspector open, Director Mode"), layout: { inspector: true, assistant: false, timeline: "full", director: true } },
 };
 export const WORKSPACE_IDS = Object.keys(WORKSPACES) as WorkspaceId[];
 

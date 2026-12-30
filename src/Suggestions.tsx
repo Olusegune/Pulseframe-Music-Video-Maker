@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { useCallback, useEffect, useState } from "react";
 import { api, errorText, type AgentProposal } from "./api";
 import { MODE_LABEL, type FitMode } from "./takeWindowMath";
@@ -8,18 +9,18 @@ export function proposalText(p: AgentProposal): string {
   const shots = p.args.shots ?? (p.args.shot ? [p.args.shot] : []);
   const words = p.tool.replace(/_/g, " ");
   const note = (p.args as { note?: unknown }).note;
-  if (p.tool === "give_direction_note" && typeof note === "string") return `Give the Director this note: “${note}”`;          // the words themselves: they may have come from a file
-  if (p.tool === "set_director_style") { const id = String((p.args as { id?: unknown }).id ?? ""); return `Direct it in the manner of ${id.split("-").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ")}`; }
+  if (p.tool === "give_direction_note" && typeof note === "string") return t("Give the Director this note: “{note}”", { note });          // the words themselves: they may have come from a file
+  if (p.tool === "set_director_style") { const id = String((p.args as { id?: unknown }).id ?? ""); return t("Direct it in the manner of {n}", { n: id.split("-").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ") }); }
   if (!shots.length) { const id = (p.args as { id?: unknown }).id; return `${words.charAt(0).toUpperCase()}${words.slice(1)}${typeof id === "string" ? `: ${id}` : ""}`; }
   const where = shots.length === 1 ? shots[0] : `${shots.length} shots (${shots.slice(0, 3).join(", ")}${shots.length > 3 ? "…" : ""})`;
   if (p.tool === "set_take_window" && p.args.fit) {
     const f = p.args.fit;
-    const how = f.mode === "window" ? `from ${(f.in_s ?? 0).toFixed(1)} s into its take` : (MODE_LABEL[f.mode as FitMode] ?? f.mode).toLowerCase();
+    const how = f.mode === "window" ? t("from {n} s into its take", { n: (f.in_s ?? 0).toFixed(1) }) : (MODE_LABEL[f.mode as FitMode] ?? f.mode).toLowerCase();
     return `Show ${where} ${how}`;
   }
-  if (p.tool === "clear_take_window") return `Show ${where} from the start of its take again`;
-  if (p.tool === "render_shots") return `Render ${where} on ${p.args.provider ?? "a service"}${p.args.model ? ` (${p.args.model})` : ""}${p.cost?.usd != null ? `: about $${p.cost.usd.toFixed(2)}` : ""}`;
-  if (p.tool === "approve_take") return `Approve a take for ${where}`;
+  if (p.tool === "clear_take_window") return t("Show {where} from the start of its take again", { where });
+  if (p.tool === "render_shots") return t("Render {where} on {n}{n2}{n3}", { where, n: p.args.provider ?? t("a service"), n2: p.args.model ? ` (${p.args.model})` : "", n3: p.cost?.usd != null ? t(": about ${n}", { n: p.cost.usd.toFixed(2) }) : "" });
+  if (p.tool === "approve_take") return t("Approve a take for {where}", { where });
   return `${words} on ${where}`;
 }
 
@@ -49,7 +50,7 @@ export function useSuggestions(dir: string, onChanged?: () => void) {
     setBusy(p.id); setError("");
     try {
       const e = await api.renderEstimate(dir, p.args.shots ?? [], p.args.provider ?? "fal", p.args.model ?? null);
-      if (typeof e.usd !== "number") setError("This model's price is not published, so PULSEFRAME cannot say what this would cost. Render it yourself from the Render queue if you want it.");
+      if (typeof e.usd !== "number") setError(t("This model's price is not published, so PULSEFRAME cannot say what this would cost. Render it yourself from the Render queue if you want it."));
       else { const usd = e.usd; setPriced((cur) => ({ ...cur, [p.id]: usd })); }
     } catch (e) { setError(errorText(e)); } finally { setBusy(""); }
   };
@@ -75,12 +76,12 @@ export function SuggestionCard({ p, s, dir, onReview }: { p: AgentProposal; s: S
   const picture = dir ? waitingPicture(p) : null;
   return (
     <div className="tw-row ag-row">
-      {picture && <img className="ag-picture" src={api.mediaUrl(`${dir}/${picture}`)} alt="The picture this suggestion uses" />}
-      <div><b>{proposalText(p)}</b>{p.reason && <div className="dim">{p.reason}</div>}<div className="dim">from {p.actor === "chat" ? "this assistant" : p.actor}</div></div>
-      <button className="btn small" disabled={!!s.busy} onClick={() => s.answer(p, "reject")}>Not now</button>
-      {p.tool === "edit_my_film" && !onReview ? <span className="dim">Review it in Ask the director</span> : review ? <button className="btn small primary" disabled={!!s.busy} onClick={() => onReview!(p)}>Review the changes</button> : p.tool === "render_shots" && usd == null
-        ? <button className="btn small primary" disabled={!!s.busy} onClick={() => s.getPrice(p)}>{s.busy === p.id ? "Working out the price…" : "Show the price"}</button>
-        : <button className="btn small primary" disabled={!!s.busy} onClick={() => s.answer(p, "apply")}>{s.busy === p.id ? "Applying…" : p.tool === "render_shots" ? `Render (about $${(usd as number).toFixed(2)})` : "Apply"}</button>}
+      {picture && <img className="ag-picture" src={api.mediaUrl(`${dir}/${picture}`)} alt={t("The picture this suggestion uses")} />}
+      <div><b>{proposalText(p)}</b>{p.reason && <div className="dim">{p.reason}</div>}<div className="dim">{t("from")}{" "}{p.actor === "chat" ? t("this assistant") : p.actor}</div></div>
+      <button className="btn small" disabled={!!s.busy} onClick={() => s.answer(p, "reject")}>{t("Not now")}</button>
+      {p.tool === "edit_my_film" && !onReview ? <span className="dim">{t("Review it in Ask the director")}</span> : review ? <button className="btn small primary" disabled={!!s.busy} onClick={() => onReview!(p)}>{t("Review the changes")}</button> : p.tool === "render_shots" && usd == null
+        ? <button className="btn small primary" disabled={!!s.busy} onClick={() => s.getPrice(p)}>{s.busy === p.id ? t("Working out the price…") : t("Show the price")}</button>
+        : <button className="btn small primary" disabled={!!s.busy} onClick={() => s.answer(p, "apply")}>{s.busy === p.id ? t("Applying…") : p.tool === "render_shots" ? t("Render (about ${n})", { n: (usd as number).toFixed(2) }) : t("Apply")}</button>}
     </div>
   );
 }

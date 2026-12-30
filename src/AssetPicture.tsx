@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { api } from "./api";
@@ -10,18 +11,18 @@ export function AssetPicture({ dir, file, name }: { dir: string; file: string; n
   const [size, setSize] = useState("");
   const src = api.mediaUrl(`${dir}/${file}`);
   return <>
-    <button type="button" className="asset-picture-open" aria-label={`Inspect full size: ${name}`} onClick={() => setOpen(true)}>
+    <button type="button" className="asset-picture-open" aria-label={t("Inspect full size: {name}", { name: name })} onClick={() => setOpen(true)}>
       <img src={src} alt={name} loading="lazy" />
-      <span>Inspect full size</span>
+      <span>{t("Inspect full size")}</span>
     </button>
-    {open && createPortal(<Sheet label={`Inspect ${name}`} onDismiss={() => setOpen(false)} className="asset-picture-review">
+    {open && createPortal(<Sheet label={t("Inspect {name}", { name: name })} onDismiss={() => setOpen(false)} className="asset-picture-review">
       <div className="vs-head"><h2>{name}</h2><span className="dim num">{size}</span><div style={{ flex: 1 }} />
-        <button type="button" className="btn ghost" aria-pressed={zoom} onClick={() => setZoom(!zoom)}>{zoom ? "Fit picture" : "Actual pixels"}</button>
-        <button type="button" className="btn" onClick={() => setOpen(false)}>Back to results</button></div>
+        <button type="button" className="btn ghost" aria-pressed={zoom} onClick={() => setZoom(!zoom)}>{zoom ? t("Fit picture") : t("Actual pixels")}</button>
+        <button type="button" className="btn" onClick={() => setOpen(false)}>{t("Back to results")}</button></div>
       <div className={`asset-picture-canvas ${zoom ? "actual" : ""}`}>
-        <img src={src} alt={`Full-size ${name}`} onLoad={(e) => setSize(`${e.currentTarget.naturalWidth} × ${e.currentTarget.naturalHeight} px`)} />
+        <img src={src} alt={t("Full-size {name}", { name: name })} onLoad={(e) => setSize(`${e.currentTarget.naturalWidth} × ${e.currentTarget.naturalHeight} px`)} />
       </div>
-      <p className="dim">Check the face, proportions and sheet views. Close this viewer and choose Use this only when you are satisfied.</p>
+      <p className="dim">{t("Check the face, proportions and sheet views. Close this viewer and choose Use this only when you are satisfied.")}</p>
     </Sheet>, document.body)}
   </>;
 }

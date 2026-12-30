@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import * as I from "./icons";
 import "./palette.css";
@@ -34,7 +35,7 @@ export function Palette({ commands, shots, onShot, onClose }: { commands: Comman
   const searching = q.trim().length > 0;
   const rows = useMemo<Row[]>(() => {
     const cmdRow = (c: Command, head?: string): Row => ({ key: c.id, label: c.label, hint: c.hint, keys: c.keys, run: c.run, group: searching ? groupOf(c.id) : undefined, head });
-    const shotRows: Row[] = hit.shots.map((s) => ({ key: `shot-${s.id}`, label: `Go to shot ${s.id}`, run: () => onShot(s.id) }));
+    const shotRows: Row[] = hit.shots.map((s) => ({ key: `shot-${s.id}`, label: t("Go to shot {id}", { id: s.id }), run: () => onShot(s.id) }));
     if (searching) return [...hit.commands.map((c) => cmdRow(c)), ...shotRows];
     return [...arrange(commands, recent).flatMap((sec) => sec.commands.map((c, i) => cmdRow(c, i === 0 ? sec.title : undefined))), ...shotRows];
   }, [hit, onShot, commands, recent, searching]);
@@ -50,9 +51,9 @@ export function Palette({ commands, shots, onShot, onClose }: { commands: Comman
   };
   return (
     <div className="overlay palette-wrap" onClick={onClose}>
-      <div className="palette glass" role="dialog" aria-label="Command palette" onClick={(e) => e.stopPropagation()} onKeyDown={key}>
+      <div className="palette glass" role="dialog" aria-label={t("Command palette")} onClick={(e) => e.stopPropagation()} onKeyDown={key}>
         <div className="pl-search"><I.Search size={16} />
-          <input ref={box} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Type what you want to do, or a shot number" aria-label="Search commands and shots"
+          <input ref={box} value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("Type what you want to do, or a shot number")} aria-label={t("Search commands and shots")}
                  role="combobox" aria-expanded="true" aria-controls="pl-list" aria-activedescendant={rows[at] ? `pl-${rows[at].key}` : undefined} /></div>
         <ul id="pl-list" className="pl-list" role="listbox" ref={list}>
           {rows.map((r, i) => (
@@ -65,9 +66,9 @@ export function Palette({ commands, shots, onShot, onClose }: { commands: Comman
                 {r.keys && <kbd>{r.keys}</kbd>}
               </li>
             </Fragment>))}
-          {!rows.length && <li className="pl-none" role="option" aria-selected="false">Nothing matches “{q}”.</li>}
+          {!rows.length && <li className="pl-none" role="option" aria-selected="false">{t("Nothing matches “{q}”.", { q: q })}</li>}
         </ul>
-        <div className="pl-foot"><kbd>↑</kbd><kbd>↓</kbd> choose <kbd>Enter</kbd> do it <kbd>Esc</kbd> close</div>
+        <div className="pl-foot"><kbd>↑</kbd><kbd>↓</kbd>{" "}{t("choose")}{" "}<kbd>Enter</kbd>{" "}{t("do it")}{" "}<kbd>Esc</kbd>{" "}{t("close")}</div>
       </div>
     </div>
   );

@@ -1,3 +1,4 @@
+import { t as tr } from "./i18n";
 /**
  * Which tools the Studio's left rail shows. The rail used to carry sixteen tool buttons at once, most of them greyed out until a shot plan existed. Now it shows the few that
  * belong to the step the film is at (the golden path's next step), keeps the rest one press away under "More", and shows nothing that cannot work yet. The command palette
@@ -39,10 +40,10 @@ export function railLayout(i: { hasPlan: boolean; phase: Phase; promote?: ToolId
 /** The four groups the rail is made of. Every tool is in exactly one of them, so a tool is always found in the same place whatever step the film is at. */
 export type GroupId = "plan" | "cast" | "shots" | "finish";
 export const GROUPS: { id: GroupId; label: string; hint: string; tools: ToolId[] }[] = [
-  { id: "plan", label: "Plan", hint: "The look, the story and the plan for the film", tools: ["directions", "art", "dstyle", "scenes", "models", "film", "chat", "ai"] },
-  { id: "cast", label: "Cast", hint: "Who is in it: acting, voices, dance and instruments", tools: ["acting", "performance", "voices", "spoken", "dance", "instruments"] },
-  { id: "shots", label: "Shots", hint: "How each shot looks and holds together", tools: ["continuity", "lighting", "presets", "integrity", "supervisor", "pictures"] },
-  { id: "finish", label: "Finish", hint: "Cuts, titles, colour and tidying up before export", tools: ["cuts", "motion", "layers", "grade", "colour", "cleanup", "watch"] },
+  { id: "plan", label: tr("Plan"), hint: tr("The look, the story and the plan for the film"), tools: ["directions", "art", "dstyle", "scenes", "models", "film", "chat", "ai"] },
+  { id: "cast", label: tr("Cast"), hint: tr("Who is in it: acting, voices, dance and instruments"), tools: ["acting", "performance", "voices", "spoken", "dance", "instruments"] },
+  { id: "shots", label: tr("Shots"), hint: tr("How each shot looks and holds together"), tools: ["continuity", "lighting", "presets", "integrity", "supervisor", "pictures"] },
+  { id: "finish", label: tr("Finish"), hint: tr("Cuts, titles, colour and tidying up before export"), tools: ["cuts", "motion", "layers", "grade", "colour", "cleanup", "watch"] },
 ];
 
 export function groupOf(tool: ToolId): GroupId {

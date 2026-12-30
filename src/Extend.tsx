@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { useEffect, useState } from "react";
 import { api, errorText, type Job, type Shot } from "./api";
 import { ACTIVE as ACTIVE_STATES } from "./queueMath";
@@ -14,9 +15,9 @@ const secs = (n: number) => `${Math.round(n * 10) / 10} s`;
 export function extendSentence(i: ExtendInfo): string {
   if (!i.can_extend || i.take_seconds == null || i.suggest_seconds == null) return "";
   const left = Math.max(0, i.shot_seconds - i.take_seconds - i.suggest_seconds);
-  return `This shot is ${secs(i.shot_seconds)} but its take is ${secs(i.take_seconds)}, so the last ${secs(i.short_seconds ?? 0)} just hold the final frame. ` +
-    `Extending renders ${secs(i.suggest_seconds)} more, starting from the take's last frame, and joins it on` +
-    (left > 0.25 ? `; ${secs(left)} would still be short.` : ", which covers the shot.");
+  return t("This shot is {n} but its take is {n2}, so the last {n3} just hold the final frame. ", { n: secs(i.shot_seconds), n2: secs(i.take_seconds), n3: secs(i.short_seconds ?? 0) }) +
+    t("Extending renders {n} more, starting from the take's last frame, and joins it on", { n: secs(i.suggest_seconds) }) +
+    (left > 0.25 ? `; ${secs(left)} would still be short.` : t(", which covers the shot."));
 }
 
 /** On the shot's Video tab: when the take is shorter than the shot, render the missing seconds as a continuation and join them. Shows the price first; the old take stays in your video until you swap. */
@@ -40,17 +41,16 @@ export function ExtendCard({ dir, shot, jobs, onQueued }: { dir: string; shot: S
   };
   return (
     <div className="extend-card">
-      <div className="ex-head"><b>{info.can_extend ? "Extend this take" : "About this shot"}</b></div>
+      <div className="ex-head"><b>{info.can_extend ? t("Extend this take") : t("About this shot")}</b></div>
       {info.can_extend && <p className="dim">{extendSentence(info)}</p>}
       {info.advice.map((a) => <p key={a} className="ex-advice"><I.Alert size={13} /> {a}</p>)}
       {info.can_extend && !confirm && <button className="btn small" disabled={busy} onClick={() => setConfirm(true)}>
-        {busy ? "Rendering…" : `Extend by ${secs(info.suggest_seconds ?? 0)}…`}</button>}
-      {confirm && <div className="sup-confirm" role="alertdialog" aria-label="Confirm extending">
-        <span>Render <b>{secs(info.suggest_seconds ?? 0)}</b> more on <b>{info.model?.split("/").slice(-2).join("/")}</b>
-          {info.estimate_usd != null ? <>, about <b>${info.estimate_usd.toFixed(2)}</b></> : ", price shown by the service afterwards"}.
-          Your current take stays in the video until you swap the longer one in (Review → New versions, or Takes → Use this one).</span>
-        <button className="btn primary small" onClick={go}>Extend</button>
-        <button className="btn ghost small" onClick={() => setConfirm(false)}>Cancel</button></div>}
+        {busy ? t("Rendering…") : t("Extend by {n}…", { n: secs(info.suggest_seconds ?? 0) })}</button>}
+      {confirm && <div className="sup-confirm" role="alertdialog" aria-label={t("Confirm extending")}>
+        <span>{t("Render")}{" "}<b>{secs(info.suggest_seconds ?? 0)}</b>{" "}{t("more on")}{" "}<b>{info.model?.split("/").slice(-2).join("/")}</b>
+          {info.estimate_usd != null ? <>{t(", about")}{" "}<b>${info.estimate_usd.toFixed(2)}</b></> : t(", price shown by the service afterwards")}{t(". Your current take stays in the video until you swap the longer one in (Review → New versions, or Takes → Use this one).")}</span>
+        <button className="btn primary small" onClick={go}>{t("Extend")}</button>
+        <button className="btn ghost small" onClick={() => setConfirm(false)}>{t("Cancel")}</button></div>}
       {err && <div className="error-text" role="alert">{err}</div>}
     </div>
   );

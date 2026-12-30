@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 /**
  * The one orange button of the Studio's top bar: the next thing to do on the way from song to film. Everything else the bar used to show at the same time (Autopilot, Select &
  * review, Approve keyframes, Render, Direct again, media...) lives in the Actions menu. Pure, so the choice can be tested.
@@ -16,15 +17,15 @@ export function primaryAction(i: {
 }): Primary | null {
   if (!i.hasPlan) return null;
   if ((!i.directed && i.described === 0) || i.next === "song" || i.next === "plan") {
-    return { id: "direct", label: "Direct My Video", title: "Plan every shot on the beat of the song (free)" };
+    return { id: "direct", label: t("Direct My Video"), title: t("Plan every shot on the beat of the song (free)") };
   }
   if (i.next === "keyframes") {
-    return { id: "keyframes", label: "Generate all keyframes", title: "Make a keyframe for every shot that has none, see the price first, review them on one sheet, then approve" };
+    return { id: "keyframes", label: t("Generate all keyframes"), title: t("Make a keyframe for every shot that has none, see the price first, review them on one sheet, then approve") };
   }
   if (i.next === "video" && i.toRender > 0) {
-    if (!i.canRender) return { id: "setup", label: "Connect a renderer", title: "Add a Kie.ai or fal.ai key in Settings to render video" };
+    if (!i.canRender) return { id: "setup", label: t("Connect a renderer"), title: t("Add a Kie.ai or fal.ai key in Settings to render video") };
     const n = i.toRender === i.shots ? "all" : String(i.toRender);
-    return { id: "render", label: `Render ${n} shot${n === "1" ? "" : "s"}`, title: "Shows the price first" };
+    return { id: "render", label: t("Render {n} shot{n2}", { n: n, n2: n === "1" ? "" : "s" }), title: t("Shows the price first") };
   }
-  return { id: "export", label: "Export video", title: "Join the shots with your song, add captions, and export" };
+  return { id: "export", label: t("Export video"), title: t("Join the shots with your song, add captions, and export") };
 }

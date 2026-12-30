@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 /** The pure parts of the Make my film sheet: money, the cap, and where the run is. */
 
 export type FilmPlan = {
@@ -23,7 +24,7 @@ export function parseCap(text: string): number | null {
 
 /** What is wrong with a cap for this plan, in words, or "" when it is fine. A cap too small for even the keyframes is refused by the engine; a cap smaller than the whole film is allowed but said out loud. */
 export function capProblem(plan: FilmPlan, cap: number | null): string {
-  if (cap === null) return `Type how much it may spend at most, from $${MIN_CAP.toFixed(2)}.`;
+  if (cap === null) return t("Type how much it may spend at most, from ${n}.", { n: MIN_CAP.toFixed(2) });
   if (plan.keyframe_usd * CLOUD_SAFETY > cap) return `${usd(cap)} is not enough even for the keyframes (about ${usd(plan.keyframe_usd)}). Raise it.`;
   return "";
 }
@@ -33,9 +34,9 @@ export function coverage(plan: FilmPlan, cap: number | null): string {
   if (cap === null || plan.videos === 0) return "";
   const unit = plan.video_usd / plan.videos;
   const room = cap - plan.keyframe_usd * CLOUD_SAFETY;
-  if (cap >= plan.total_usd * CLOUD_SAFETY) return "That covers the whole film.";
+  if (cap >= plan.total_usd * CLOUD_SAFETY) return t("That covers the whole film.");
   const n = Math.max(0, Math.floor(room / (unit * CLOUD_SAFETY)));
-  return `That covers about ${Math.min(n, plan.videos)} of ${plan.videos} videos; it stops there and tells you, and you can raise the cap to carry on.`;
+  return t("That covers about {n} of {videos} videos; it stops there and tells you, and you can raise the cap to carry on.", { n: Math.min(n, plan.videos), videos: plan.videos });
 }
 
 export type Stage = "keyframes" | "videos" | "export" | "done" | "stopped";
@@ -52,11 +53,11 @@ export function stageOf(r: FilmRun): Stage {
 export function stageLine(r: FilmRun): string {
   const want = r.described ?? 0;
   switch (stageOf(r)) {
-    case "keyframes": return `Making keyframes: ${r.with_keyframe ?? 0} of ${want}.`;
-    case "videos": return `Making videos: ${r.with_video ?? 0} of ${want}.`;
-    case "export": return "Putting the film together.";
+    case "keyframes": return t("Making keyframes: {n} of {want}.", { n: r.with_keyframe ?? 0, want });
+    case "videos": return t("Making videos: {n} of {want}.", { n: r.with_video ?? 0, want });
+    case "export": return t("Putting the film together.");
     case "stopped": return r.message || "Stopped.";
-    default: return r.stopped === "partial" ? r.message || "Finished, with some shots missing." : "Your film is finished.";
+    default: return r.stopped === "partial" ? r.message || t("Finished, with some shots missing.") : t("Your film is finished.");
   }
 }
 
