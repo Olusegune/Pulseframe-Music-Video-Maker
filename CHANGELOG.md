@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.144.0: fal as the backup for lip-sync
+
+- **A failed Kie lip-sync can go to fal** from the Render queue: **Lip-sync with fal instead** sends the same take, after showing the price. It appears when a fal key is saved.
+
 ## 1.143.0: Korean and Simplified Chinese
 
 - **Language button** (the globe) at the top of the Home screen, and **Settings → This computer → Language**: show the screens in English, Korean (한국어) or Simplified Chinese (简体中文). The app reloads.

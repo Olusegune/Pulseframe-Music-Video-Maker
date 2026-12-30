@@ -6,6 +6,7 @@ import { api, errorText, type Job, type Shot } from "./api";
 import { notifyEnabled, setNotify } from "./notify";
 import * as I from "./icons";
 import { CheaperRetry } from "./CheaperRetry";
+import { FalLipsync } from "./FalLipsync";
 import { batchProgress, fmtDuration, kindLabel, queueSentence, queueSummary, rowFor, stalledFor, typicalSeconds, type QueueRow, type QueueSummary } from "./queueMath";
 
 /** The clock the queue measures against, in seconds. Ticks once a second while something is rendering, and not at all when nothing is. */
@@ -111,6 +112,7 @@ function Row({ row, name, dir, now, onShow, onChanged, onError }: { row: QueueRo
         {j.shot_id && <button className="btn ghost small" onClick={() => onShow(j.shot_id)}>{tr("Show {name}", { name: name })}</button>}
         {j.state === "queued" && <button className="btn ghost small" onClick={() => act("cancel")}>{tr("Cancel (not sent yet, nothing billed)")}</button>}
         {row.phase === "failed" && <CheaperRetry dir={dir} job={j} onJobs={(js) => js.forEach(onChanged)} />}
+        {row.phase === "failed" && <FalLipsync dir={dir} job={j} onJobs={(js) => js.forEach(onChanged)} onError={onError} />}
         {(row.phase === "failed" || row.phase === "check") && <>
           <button className="btn small" onClick={() => act("retry")}>{tr("Try again")}</button>
           <button className="btn ghost small" onClick={() => act("dismiss")}>{tr("Dismiss")}</button></>}

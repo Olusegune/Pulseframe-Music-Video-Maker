@@ -5978,4 +5978,8 @@ export const WORDS: Record<string, [string, string]> = {
   "{n} not made yet": ["미생성 {n}개", "未生成 {n}"],
   "draft": ["초안", "草稿"],
   "max": ["최대", "最高"],
+  "A fal lip-sync for this shot is already waiting or rendering. Nothing new was sent.": ["이 샷의 fal 립싱크가 이미 대기 중이거나 렌더 중입니다. 새로 보낸 것은 없습니다.", "此镜头的 fal 口型同步已在排队或渲染中。没有发送任何新任务。"],
+  "Lip-sync the same take with fal. You see the price first.": ["같은 테이크를 fal로 립싱크합니다. 먼저 가격을 보여 줍니다.", "用 fal 为同一镜次对口型。会先显示价格。"],
+  "Lip-sync with fal instead": ["대신 fal로 립싱크", "改用 fal 对口型"],
+  "{model} · the same take, with the isolated vocal under this shot": ["{model} · 같은 테이크, 이 샷 구간의 분리된 보컬 사용", "{model} · 同一镜次，使用此镜头对应的分离人声"],
 };
