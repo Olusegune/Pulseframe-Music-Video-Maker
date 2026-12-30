@@ -5982,5 +5982,10 @@ const words: Record<string, string> = {
   "Lip-sync the same take with fal. You see the price first.": "Sincroniza los labios de la misma toma con fal. Primero ves el precio.",
   "Lip-sync with fal instead": "Sincronizar labios con fal",
   "{model} · the same take, with the isolated vocal under this shot": "{model} · la misma toma, con la voz aislada de este plano",
+  "Light mode": "Modo ligero",
+  "Calmer screens for laptops and older computers. Automatic turns it on when the computer has little memory or few processor cores.": "Pantallas más ligeras para portátiles y equipos antiguos. Automático lo activa cuando el equipo tiene poca memoria o pocos núcleos.",
+  "Light mode is on.": "El modo ligero está activado.",
+  "Light mode is off.": "El modo ligero está desactivado.",
+  "Automatic": "Automático",
 };
 export default words;

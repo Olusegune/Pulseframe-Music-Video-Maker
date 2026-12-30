@@ -5982,5 +5982,10 @@ const words: Record<string, string> = {
   "Lip-sync the same take with fal. You see the price first.": "같은 테이크를 fal로 립싱크합니다. 먼저 가격을 보여 줍니다.",
   "Lip-sync with fal instead": "대신 fal로 립싱크",
   "{model} · the same take, with the isolated vocal under this shot": "{model} · 같은 테이크, 이 샷 구간의 분리된 보컬 사용",
+  "Light mode": "라이트 모드",
+  "Calmer screens for laptops and older computers. Automatic turns it on when the computer has little memory or few processor cores.": "노트북과 오래된 컴퓨터를 위한 가벼운 화면입니다. 자동은 메모리가 적거나 프로세서 코어가 적은 컴퓨터에서 켜집니다.",
+  "Light mode is on.": "라이트 모드가 켜져 있습니다.",
+  "Light mode is off.": "라이트 모드가 꺼져 있습니다.",
+  "Automatic": "자동",
 };
 export default words;

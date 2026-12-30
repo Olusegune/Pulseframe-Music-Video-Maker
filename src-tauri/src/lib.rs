@@ -3540,6 +3540,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            machine_info,
             key_status, set_key, delete_key, splash_close, boot_step, splash_state, read_text, list_projects, create_project, load_project,
             analyze_project, direct_project, ensure_renderer, render_catalog, model_manifest, render_preview,
             queue_render, confirm_spend, spend_plan, resolve_job, export_project, list_styles, set_look, app_ready, render_estimate,
@@ -3559,6 +3560,19 @@ fn load_project_data(d: &Path) -> Option<Value> {
         "production": read_json(&d.join("production.json")),
         "song_path": d.join("song.wav").to_string_lossy(),
     }))
+}
+
+/// What this computer has, so the screens can suggest Light mode. Nothing leaves the computer.
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Machine { memory_gb: f64, cores: usize }
+
+#[tauri::command]
+fn machine_info() -> Machine {
+    let mut system = sysinfo::System::new();
+    system.refresh_memory();
+    let memory_gb = (system.total_memory() as f64 / 1_073_741_824.0 * 10.0).round() / 10.0;
+    Machine { memory_gb, cores: std::thread::available_parallelism().map(|n| n.get()).unwrap_or(0) }
 }
 
 #[cfg(test)]
