@@ -1,4 +1,4 @@
-import { t as tr } from "./i18n";
+import { t as tr, pluralS } from "./i18n";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, errorText } from "./api";
 import { clock } from "./PerformanceDirector";
@@ -132,7 +132,7 @@ export function RehearsalPanel({ dir, songPath }: { dir: string; songPath: strin
       {plan && plan.cards.length > 0 && (
         <div className="rh-drafts">
           <h3 className="pd-h">{tr("Happy with the acting? Make a real draft cheaply")}</h3>
-          <button className="btn" onClick={showDrafts}>{tr("Show draft prices for")}{" "}{plan.cards.length}{" "}{tr("shot")}{plan.cards.length === 1 ? "" : "s"}</button>
+          <button className="btn" onClick={showDrafts}>{tr("Show draft prices for")}{" "}{plan.cards.length}{" "}{tr("shot")}{plan.cards.length === 1 ? "" : pluralS}</button>
           {drafts && <>
             <ul className="rh-options">{drafts.options.map((o) => <li key={o.provider + o.model}><b>{o.label}</b> <span className="dim">· {o.provider}</span> <span className="num">{draftPrice(o.total_usd)}</span> <span className="dim">{tr("(about $")}{o.per_shot_usd.toFixed(2)}{" "}{tr("a shot)")}{o.note && ` · ${o.note}`}</span></li>)}</ul>
             {drafts.options.length === 0 && <p className="dim">{tr("No priced video model is connected. Add a fal.ai or Kie.ai key in Settings.")}</p>}

@@ -1,4 +1,4 @@
-import { t as tr } from "./i18n";
+import { t as tr, pluralS } from "./i18n";
 import { retryRender } from "./retry";
 import { FinalPrompt } from "./FinalPrompt";
 import { reviewSummary } from "./reviewSwap";
@@ -281,7 +281,7 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
 
       {director && (
         <details className="adv">
-          <summary><I.Sliders size={14} />{" "}{tr("Advanced · every model input")}{" "}<span className="dim">· {sentRefs.length}{" "}{tr("reference")}{sentRefs.length === 1 ? "" : "s"}{" "}{tr("sent")}</span></summary>
+          <summary><I.Sliders size={14} />{" "}{tr("Advanced · every model input")}{" "}<span className="dim">· {sentRefs.length}{" "}{tr("reference")}{sentRefs.length === 1 ? "" : pluralS}{" "}{tr("sent")}</span></summary>
           <div className="render-refs">
             <b>{tr("References sent:")}</b> {sentRefs.length ? sentRefs.map((r) => r.label.split(" — ")[0].split(":")[0]).join(" · ") : tr("none")}
             {droppedRefs.length > 0 && <div className="dropped">{tr("This model takes fewer references; not sent:")}{" "}{droppedRefs.join(" · ")}</div>}

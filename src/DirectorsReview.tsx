@@ -1,4 +1,4 @@
-import { t } from "./i18n";
+import { t, pluralS } from "./i18n";
 import { useCallback, useEffect, useState } from "react";
 import { Sheet } from "./Sheet";
 import { api, errorText, type DirectorsReview, type ReviewFinding } from "./api";
@@ -32,9 +32,9 @@ export function DirectorsReviewSheet({ dir, onClose, onSelectShot, onOpenSuggest
         <p className="sub">{t("A look at the whole cut as a viewer would see it: the beat, the music's changes, the pace of the high point, shots asked to do too much, footage left out. Free and offline. Fixes become suggestions you accept one by one.")}</p>
         {!rev && !error && <p className="dim">{t("Looking at your cut…")}</p>}
         {rev && !rev.findings.length && <p className="status-ok">{t("Nothing stands out. The cut keeps to the beat and every shot holds what it is asked.")}</p>}
-        {rev && rev.findings.length > 0 && <p className="dim">{rev.summary.findings}{" "}{t("thing")}{rev.summary.findings === 1 ? "" : "s"}{" "}{t("to look at,")}{" "}{rev.summary.with_fix}{" "}{t("with a fix ready.")}</p>}
+        {rev && rev.findings.length > 0 && <p className="dim">{rev.summary.findings}{" "}{t("thing")}{rev.summary.findings === 1 ? "" : pluralS}{" "}{t("to look at,")}{" "}{rev.summary.with_fix}{" "}{t("with a fix ready.")}</p>}
         {withFix.length > 1 && <button className="btn small primary" disabled={!!busy} onClick={() => suggest(null)}>{busy === "all" ? t("Filing…") : t("Suggest all {n} fixes", { n: withFix.length })}</button>}
-        {filed.size > 0 && <p className="status-ok">{filed.size}{" "}{t("suggestion")}{filed.size === 1 ? "" : "s"}{" "}{t("filed.")}{" "}<button className="link" onClick={onOpenSuggestions}>{t("Review them")}</button></p>}
+        {filed.size > 0 && <p className="status-ok">{filed.size}{" "}{t("suggestion")}{filed.size === 1 ? "" : pluralS}{" "}{t("filed.")}{" "}<button className="link" onClick={onOpenSuggestions}>{t("Review them")}</button></p>}
         {(rev?.findings ?? []).map((f: ReviewFinding) => (
           <div key={f.id} className={`dr-row ${f.level}`}>
             <div><span className="chip">{KIND_LABEL[f.kind] ?? f.kind}</span> <b>{f.title}</b></div>

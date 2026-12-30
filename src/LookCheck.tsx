@@ -1,4 +1,4 @@
-import { t as tr } from "./i18n";
+import { t as tr, pluralS } from "./i18n";
 import { useCallback, useEffect, useState } from "react";
 import { api, errorText, type KeyframeCheck, type LookFinding } from "./api";
 import * as I from "./icons";
@@ -57,7 +57,7 @@ export function LookCheck({ dir, shots, signature, busy, quiet, onReroll, onColo
       </div>
       {r && r.checked === 0 && <p className="dim">{tr("No keyframes to look at yet.")}</p>}
       {r && r.checked > 0 && r.findings.length === 0 && (
-        <p className="lc-ok"><I.Check size={12} />{" "}{tr("No problems found in")}{" "}{r.checked}{" "}{tr("keyframe")}{r.checked === 1 ? "" : "s"}{tr(". Faces are not compared here: use Compare faces below for a model's opinion.")}</p>)}
+        <p className="lc-ok"><I.Check size={12} />{" "}{tr("No problems found in")}{" "}{r.checked}{" "}{tr("keyframe")}{r.checked === 1 ? "" : pluralS}{tr(". Faces are not compared here: use Compare faces below for a model's opinion.")}</p>)}
       {[...(r?.findings ?? []), ...(faces?.findings ?? [])].map((f) => (
         <div key={f.id} className={`lc-item ${f.applied ? "done" : f.level}`}>
           <div className="lc-title"><b>{f.title}</b>

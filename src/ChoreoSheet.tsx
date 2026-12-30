@@ -1,4 +1,4 @@
-import { t as tr } from "./i18n";
+import { t as tr, pluralS } from "./i18n";
 import { useEffect, useState } from "react";
 import { Sheet } from "./Sheet";
 import { open } from "@tauri-apps/plugin-dialog";
@@ -11,7 +11,7 @@ export function DanceReport({ report, onSeek }: { report: DanceCheck; onSeek?: (
   const bad = report.shots.filter((r) => r.issues.length);
   return (
     <div className="dance-report" role="region" aria-label={tr("Dance-ready check")}>
-      <p><b>{tr("{clean} of {dance_shots}", { clean: report.clean, dance_shots: report.dance_shots })}</b>{" "}{tr("dance shot")}{report.dance_shots === 1 ? "" : "s"} {report.clean === report.dance_shots && report.dance_shots > 0 ? tr("are ready to be danced in.") : tr("ready; the rest need a change:")}</p>
+      <p><b>{tr("{clean} of {dance_shots}", { clean: report.clean, dance_shots: report.dance_shots })}</b>{" "}{tr("dance shot")}{report.dance_shots === 1 ? "" : pluralS} {report.clean === report.dance_shots && report.dance_shots > 0 ? tr("are ready to be danced in.") : tr("ready; the rest need a change:")}</p>
       {report.note && <p className="dim">{report.note}</p>}
       <ul>
         {bad.map((r) => (

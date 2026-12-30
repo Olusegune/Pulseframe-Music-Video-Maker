@@ -1,4 +1,4 @@
-import { t } from "./i18n";
+import { t, pluralS } from "./i18n";
 import { useEffect, useRef, useState } from "react";
 import { Sheet } from "./Sheet";
 import { ModelPicker } from "./ModelPicker";
@@ -154,7 +154,7 @@ export function ModelCompare({ dir, shot, jobs, keys, start, approved, onQueued,
         {ready.length > 0 && !checking && (
           <div className="cost" role="status">
             <div className="cost-n num">{sum.unpriced === ready.length ? t("Price not published") : `≈ $${sum.usd.toFixed(2)}`}</div>
-            <div className="dim">{ready.length}{" "}{t("render")}{ready.length === 1 ? "" : "s"}.{sum.rough ? t(" Kie figures are estimated from what it charged before.") : ""}
+            <div className="dim">{ready.length}{" "}{t("render")}{ready.length === 1 ? "" : pluralS}.{sum.rough ? t(" Kie figures are estimated from what it charged before.") : ""}
               {sum.unpriced > 0 && sum.unpriced < ready.length ? t(" Plus {unpriced} with no published price.", { unpriced: sum.unpriced }) : ""}</div>
           </div>)}
       </> : <SideBySide dir={dir} shot={shot} jobs={results} approved={approved} onUse={onUse} />}

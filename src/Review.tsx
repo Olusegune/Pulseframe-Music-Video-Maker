@@ -1,4 +1,4 @@
-import { t as tr } from "./i18n";
+import { t as tr, pluralS } from "./i18n";
 import { useEffect, useMemo, useState } from "react";
 import { ListEmpty, ListSheet, ListTabs } from "./ListSheet";
 import { api, errorText, fmtTime, type Job, type KeyStatus, type Shot, type ReviewIssue } from "./api";
@@ -240,7 +240,7 @@ function Issues({ issues }: { issues?: ReviewIssue[] }) {
   return (
     <div className="rv-issues-wrap">
       <ul className="rv-issues">{row(first, 0)}</ul>
-      {rest.length > 0 && <details className="rv-more"><summary>{rest.length}{" "}{tr("more detail")}{rest.length === 1 ? "" : "s"}</summary><ul className="rv-issues">{rest.map((i, k) => row(i, k + 1))}</ul></details>}
+      {rest.length > 0 && <details className="rv-more"><summary>{rest.length}{" "}{tr("more detail")}{rest.length === 1 ? "" : pluralS}</summary><ul className="rv-issues">{rest.map((i, k) => row(i, k + 1))}</ul></details>}
     </div>
   );
 }

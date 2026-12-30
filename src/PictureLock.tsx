@@ -1,4 +1,4 @@
-import { t } from "./i18n";
+import { t, pluralS } from "./i18n";
 import { useEffect, useState } from "react";
 import { api, errorText } from "./api";
 import { Fold } from "./Fold";
@@ -79,7 +79,7 @@ export function GenerationHistory({ dir }: { dir: string }) {
     <details className="plock-hist" onToggle={(e) => setOpen((e.currentTarget as HTMLDetailsElement).open)}>
       <summary>{t("Generation history")}</summary>
       {!h ? <p className="dim">{t("Loading…")}</p> : <>
-        <p className="dim">{h.total}{" "}{t("request")}{h.total === 1 ? "" : "s"}{h.changes ? t(", {changes} that used a different model from the one before for the same shot", { changes: h.changes }) : t(", none that changed model")}.</p>
+        <p className="dim">{h.total}{" "}{t("request")}{h.total === 1 ? "" : pluralS}{h.changes ? t(", {changes} that used a different model from the one before for the same shot", { changes: h.changes }) : t(", none that changed model")}.</p>
         {h.duplicates.length > 0 && <div className="guard warn" role="status"><b>{t("Possible double charge")}</b>
           <ul>{h.duplicates.map((d) => <li key={d.jobs.join()}>{d.kind}{" "}{t("for")}{" "}{d.shot}{" "}{t("on")}{" "}{d.label}{" "}{t("was made twice within minutes")}{d.cost ? t(" (${n} in all)", { n: d.cost.toFixed(2) }) : ""}.</li>)}</ul></div>}
         <table className="plock-table"><thead><tr><th>{t("When")}</th><th>{t("Shot")}</th><th>{t("What")}</th><th>{t("Model")}</th><th>{t("Asked by")}</th><th>{t("State")}</th></tr></thead>

@@ -1,4 +1,4 @@
-import { t as tr } from "./i18n";
+import { t as tr, pluralS } from "./i18n";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Sheet } from "./Sheet";
 import { api, errorText, fmtTime, type VersionDiff, type VersionInfo } from "./api";
@@ -82,7 +82,7 @@ export function VersionsSheet({ dir, playhead, onClose, onChanged }: { dir: stri
               <button className="btn small" disabled={!!busy || !a || a === b} onClick={showDiff}>{tr("What is different")}</button>
             </div>
             {diff && <div className="vs-diff">{diff.same ? <p className="dim">{tr("These two cuts make the same film.")}</p> : (
-              <><p className="dim">{diff.count}{" "}{tr("difference")}{diff.count === 1 ? "" : "s"}.</p><ul>{diff.changes.slice(0, 12).map((c, i) => <li key={i}>{changeLine(c)}</li>)}</ul>
+              <><p className="dim">{diff.count}{" "}{tr("difference")}{diff.count === 1 ? "" : pluralS}.</p><ul>{diff.changes.slice(0, 12).map((c, i) => <li key={i}>{changeLine(c)}</li>)}</ul>
                 {diff.count > 12 && <p className="dim">{tr("…and")}{" "}{diff.count - 12}{" "}{tr("more.")}</p>}</>)}</div>}
             <div className="vs-pick">
               <label>{tr("Watch from")}{" "}<input className="text-input tw-in" type="number" min={0} step={1} value={from} onChange={(e) => setFrom(Math.max(0, Number(e.target.value) || 0))} aria-label={tr("Start second")} /> s</label>

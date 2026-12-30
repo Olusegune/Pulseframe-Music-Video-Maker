@@ -1,4 +1,4 @@
-import { t as tr } from "./i18n";
+import { t as tr, pluralS } from "./i18n";
 import { useCallback, useEffect, useState, type KeyboardEvent } from "react";
 import { Sheet } from "./Sheet";
 import { api, errorText, type PdBeat, type PdFit, type PdOverview, type PdPrice, type PdProfile, type PdSegment, type PdSource, type PdState } from "./api";
@@ -367,7 +367,7 @@ export function ShotsTab({ dir, presets, modeLabels, run, busy }: { dir: string;
                 </select></label>
               <button className="link" aria-expanded={open === sh.shot} onClick={() => setOpen(open === sh.shot ? null : sh.shot)}>{open === sh.shot ? tr("Less") : tr("Controls & why")}</button></div>
             {open === sh.shot && <div className="pd-edit"><p className="dim">{sh.mode.why}</p>{(sh.state ?? []).length > 0 && <ul className="pd-state" aria-label={tr("Where each person is emotionally")}>{sh.state!.map((p) => <li key={p.name}><b>{p.name}</b> {stateLine(p)}</li>)}</ul>}{Object.keys(sh.settings).length > 0 && <p className="dim">{tr("In force here:")}{" "}{Object.entries(sh.settings).map(([k, v]) => `${k.replace("_", " ")} ${v}`).join(" · ")}</p>}
-              {chips("shots", sh.shot)}{sh.text && <><p className="dim pd-words">{tr("What the model is told for this shot:")}</p><p className="pd-words">{sh.text}</p></>}<VideoFit dir={dir} shot={sh.shot} /><p className="dim">{sh.beats}{" "}{tr("beat")}{sh.beats === 1 ? "" : "s"}{" "}{tr("in this shot.")}</p></div>}
+              {chips("shots", sh.shot)}{sh.text && <><p className="dim pd-words">{tr("What the model is told for this shot:")}</p><p className="pd-words">{sh.text}</p></>}<VideoFit dir={dir} shot={sh.shot} /><p className="dim">{sh.beats}{" "}{tr("beat")}{sh.beats === 1 ? "" : pluralS}{" "}{tr("in this shot.")}</p></div>}
           </li>))}
       </ol>
     </section>

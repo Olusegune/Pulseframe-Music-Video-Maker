@@ -1,4 +1,4 @@
-import { t as tr } from "./i18n";
+import { t as tr, pluralS } from "./i18n";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Sheet } from "./Sheet";
 import { Fold } from "./Fold";
@@ -251,7 +251,7 @@ export function RenderingSheet({ dir, shots = [], onClose, onChanged }: { dir: s
         </div>
         {plan && (
           <div role="status">
-            <p><strong>{tr("About $")}{usd(plan.usd_est)}</strong>{" "}{tr("for")}{" "}{plan.variants}{" "}{tr("picture")}{plan.variants === 1 ? "" : "s"}{" "}{tr("on")}{" "}{plan.model}.</p>
+            <p><strong>{tr("About $")}{usd(plan.usd_est)}</strong>{" "}{tr("for")}{" "}{plan.variants}{" "}{tr("picture")}{plan.variants === 1 ? "" : pluralS}{" "}{tr("on")}{" "}{plan.model}.</p>
             <p className="dim">{tr("Words added: {words}", { words: plan.words })}</p>
             {plan.limits.map((l, i) => <p key={i} className="dim">{l}</p>)}
             {plan.conflicts.map((c, i) => <p key={i} className="warn-text">{tr("{why} With “Keep the costume colours” ticked it uses matte sculpted shading and keeps the colours; untick it to let them go.", { why: c.why })}</p>)}

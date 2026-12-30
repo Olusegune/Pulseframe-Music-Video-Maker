@@ -1,4 +1,4 @@
-import { t } from "./i18n";
+import { t, pluralS } from "./i18n";
 import { Badge, lookGlyph } from "./glyphs";
 import { Sheet } from "./Sheet";
 import { useEffect, useMemo, useState } from "react";
@@ -156,7 +156,7 @@ function LookCheckPanel({ dir, onRedraw }: { dir: string; onRedraw: (ids: string
       <p className={n ? "look-check-warn" : "dim"}>{c.advice}</p>
       <div className="look-check-actions">
         {c.lead && <button className="btn sm" onClick={() => onRedraw([c.lead as string], true)}>{t("Try")}{" "}{c.look.name}{" "}{t("on")}{" "}{c.items.find((i) => i.id === c.lead)?.name ?? t("your lead")}</button>}
-        {n > 0 && <button className="btn sm primary" onClick={() => onRedraw(c.redraw, false)}>{t("Redraw")}{" "}{n}{" "}{t("picture")}{n === 1 ? "" : "s"}{" "}{t("in")}{" "}{c.look.name}…</button>}
+        {n > 0 && <button className="btn sm primary" onClick={() => onRedraw(c.redraw, false)}>{t("Redraw")}{" "}{n}{" "}{t("picture")}{n === 1 ? "" : pluralS}{" "}{t("in")}{" "}{c.look.name}…</button>}
       </div>
     </div>
   );

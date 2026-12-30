@@ -1,4 +1,4 @@
-import { t as tr } from "./i18n";
+import { t as tr, pluralS } from "./i18n";
 import { useState } from "react";
 import { api, errorText, type UpscaleTool } from "./api";
 import { Fold } from "./Fold";
@@ -43,14 +43,14 @@ export function EnhanceAdvice({ dir }: { dir: string }) {
         </div>
         {err && <div className="error-text" role="alert">{err}</div>}
         {a && <>
-          <p className="dim">{a.measured}{" "}{tr("shot")}{a.measured === 1 ? "" : "s"}{" "}{tr("measured.")}{" "}{a.note}</p>
+          <p className="dim">{a.measured}{" "}{tr("shot")}{a.measured === 1 ? "" : pluralS}{" "}{tr("measured.")}{" "}{a.note}</p>
           <ul className="enh-list">
             {a.findings.map((f) => (
               <li key={f.shot}><span>{findingLine(f)}</span>
                 <button className="link" onClick={() => openUpscale({ kind: f.kind, shot: f.shot, ...(f.job ? { job: f.job } : {}) })}>{tr("Choose how…")}</button></li>))}
           </ul>
           {a.findings.length > 0 && <p className="dim">{a.total_usd > 0 ? tr("Published prices add up to about ${n}{n2}.", { n: a.total_usd.toFixed(2), n2: a.unpriced ? tr(", with {unpriced} more priced when you start", { unpriced: a.unpriced }) : "" }) : tr("No published price for these: each is priced when you start.")}</p>}
-          <p className="dim">{a.originals.kept}{" "}{tr("earlier upscale")}{a.originals.kept === 1 ? "" : "s"}{" "}{tr("can be undone")}{a.originals.missing.length ? tr("; the original of {n} is no longer there", { n: a.originals.missing.join(", ") }) : ""}.</p>
+          <p className="dim">{a.originals.kept}{" "}{tr("earlier upscale")}{a.originals.kept === 1 ? "" : pluralS}{" "}{tr("can be undone")}{a.originals.missing.length ? tr("; the original of {n} is no longer there", { n: a.originals.missing.join(", ") }) : ""}.</p>
         </>}
       </div>
     </Fold>

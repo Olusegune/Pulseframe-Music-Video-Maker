@@ -1,4 +1,4 @@
-import { t as tr } from "./i18n";
+import { t as tr, pluralS } from "./i18n";
 import { useEffect, useState } from "react";
 import { Sheet } from "./Sheet";
 import { api, errorText, fmtTime, type SoundLanes } from "./api";
@@ -48,7 +48,7 @@ export function SoundLanesSheet({ dir, time, onSeek, onClose }: { dir: string; t
         {!data && !error && <p className="dim">{tr("Reading the project…")}</p>}
         {data && <>
           <Lanes data={data} time={time} onSeek={(t) => onSeek(t)} />
-          <p className="dim">{data.bpm ? tr("{n} BPM · ", { n: Math.round(data.bpm) }) : ""}{fmtTime(data.duration)} · {data.words.length}{" "}{tr("lines ·")}{" "}{data.own_sound_shots}{" "}{tr("of")}{" "}{data.shots.length}{" "}{tr("shots have sound of their own ·")}{" "}{data.layers.length}{" "}{tr("layer")}{data.layers.length === 1 ? "" : "s"}.
+          <p className="dim">{data.bpm ? tr("{n} BPM · ", { n: Math.round(data.bpm) }) : ""}{fmtTime(data.duration)} · {data.words.length}{" "}{tr("lines ·")}{" "}{data.own_sound_shots}{" "}{tr("of")}{" "}{data.shots.length}{" "}{tr("shots have sound of their own ·")}{" "}{data.layers.length}{" "}{tr("layer")}{data.layers.length === 1 ? "" : pluralS}.
             <span className="sl-key">{" "}{tr("Shot sound:")}{" "}<i className="on" />{" "}{tr("has its own sound")}{" "}<i className="off" />{" "}{tr("none")}{" "}<i className="unk" />{" "}{tr("not measured (open a shot's Sound to measure it)")}</span></p></>}
         {error && <div className="error-text">{error}</div>}
         <div className="sheet-actions"><button className="btn" onClick={onClose}>{tr("Close")}</button></div>

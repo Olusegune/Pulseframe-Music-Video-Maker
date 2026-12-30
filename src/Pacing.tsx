@@ -1,4 +1,4 @@
-import { t } from "./i18n";
+import { t, pluralS } from "./i18n";
 import { useEffect, useState } from "react";
 import { api, errorText, type PacingReport, type PacingShot } from "./api";
 import { windowForBeat } from "./takeWindowMath";
@@ -38,7 +38,7 @@ export function PacingPanel({ dir, onChanged }: { dir: string; onChanged?: () =>
   };
   return (
     <div className="pacing">
-      <div><b>{crowded.length}{" "}{t("shot")}{crowded.length === 1 ? "" : "s"}{" "}{t("hold")}{crowded.length === 1 ? "s" : ""}{" "}{t("more than")}{" "}{crowded.length === 1 ? t("its") : t("their")}{" "}{t("time can carry.")}</b>{" "}
+      <div><b>{crowded.length}{" "}{t("shot")}{crowded.length === 1 ? "" : pluralS}{" "}{t("hold")}{crowded.length === 1 ? "s" : ""}{" "}{t("more than")}{" "}{crowded.length === 1 ? t("its") : t("their")}{" "}{t("time can carry.")}</b>{" "}
         <span className="dim">{t("A shot needs about 1.5 s for each thing that happens in it. Choose the one that matters and the next take of that shot is asked for that alone (nothing is rendered or charged until you render).")}</span></div>
       {shown.map((s) => (
         <div key={s.shot} className="pc-row">

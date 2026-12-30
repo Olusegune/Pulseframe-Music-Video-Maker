@@ -1,4 +1,4 @@
-import { t } from "./i18n";
+import { t, pluralS } from "./i18n";
 import { useEffect, useState } from "react";
 import { Sheet } from "./Sheet";
 import { api, errorText, type AdvisorRead } from "./api";
@@ -46,7 +46,7 @@ export function AdvisorSheet({ dir, onClose, onChanged }: { dir: string; onClose
                 <p className="ad-line"><b>{t("Videos:")}</b> {Object.entries(p.models_used).map(([k, n]) => `${k} × ${n}`).join(", ") || t("all reused")}</p>
                 {p.over_budget && <p className="error-text" role="alert">{t("Over your budget of")}{" "}{usd(a.budget_usd)}.</p>}
                 {p.keys_missing.length > 0 && <p className="dim ad-line">{t("Needs a key for:")}{" "}{p.keys_missing.join(", ")}.</p>}
-                {p.unmet.length > 0 && <p className="ad-warn" role="note"><I.Alert size={13} /> {p.unmet.length}{" "}{t("shot")}{p.unmet.length === 1 ? "" : "s"}{" "}{t("cannot be done properly:")}{" "}{p.unmet.map((u) => u.shot).join(", ")}.</p>}
+                {p.unmet.length > 0 && <p className="ad-warn" role="note"><I.Alert size={13} /> {p.unmet.length}{" "}{t("shot")}{p.unmet.length === 1 ? "" : pluralS}{" "}{t("cannot be done properly:")}{" "}{p.unmet.map((u) => u.shot).join(", ")}.</p>}
                 {p.notes.map((n) => <p key={n} className="dim ad-line">{n}</p>)}
                 <button className="link" aria-expanded={open === id} onClick={() => setOpen(open === id ? null : id)}>{open === id ? t("Hide the shots") : t("Shot by shot")}</button>
                 {open === id && <ul className="ad-shots">{p.shots.map((r) => <li key={r.shot}><b>{r.shot}</b> <span>{r.reused ? t("has a take: reused") : r.model ? `${r.model.label} · ${usd(r.usd)}` : t("no model")}</span>

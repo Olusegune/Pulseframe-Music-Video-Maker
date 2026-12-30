@@ -1,4 +1,4 @@
-import { t as tr } from "./i18n";
+import { t as tr, pluralS } from "./i18n";
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { Sheet } from "./Sheet";
 import { api, errorText, type Job } from "./api";
@@ -283,11 +283,11 @@ export function BrollSheet({ dir, duration, time = 0, onClose, onSeek, selected 
         <ModelSelect kind="image" label={tr("Picture model")} value={imagePin} onChange={setImgOnce} />
         <ShapeSelect value={shape} onChange={setShape} />
         <span className="dim">{imagePin ? tr("One picture each with {model}. You see the price before anything is sent.", { model: imagePin.model }) : tr("Choose a picture model first.")}</span>
-        <button className="btn primary" disabled={!imagePin} onClick={() => setConfirm(true)}>{tr("Make the")}{" "}{needPicture.length}{" "}{tr("picture")}{needPicture.length === 1 ? "" : "s"}…</button>
+        <button className="btn primary" disabled={!imagePin} onClick={() => setConfirm(true)}>{tr("Make the")}{" "}{needPicture.length}{" "}{tr("picture")}{needPicture.length === 1 ? "" : pluralS}…</button>
       </section>}
       {!!gallery.length && <section aria-label={tr("Your cutaways")} className="br-gallery">
         <div className="br-gallery-head">
-          <h3>{tr("Your cutaways")}{" "}<span className="dim">{videos}{" "}{tr("video")}{videos === 1 ? "" : "s"}, {gallery.length - videos}{" "}{tr("picture")}{gallery.length - videos === 1 ? "" : "s"}</span></h3>
+          <h3>{tr("Your cutaways")}{" "}<span className="dim">{videos}{" "}{tr("video")}{videos === 1 ? "" : pluralS}, {gallery.length - videos}{" "}{tr("picture")}{gallery.length - videos === 1 ? "" : pluralS}</span></h3>
           <input type="search" className="br-find" aria-label={tr("Find a cutaway")} placeholder={tr("Find by name")} value={find} onChange={(e) => setFind(e.target.value)} />
         </div>
         {!found.length && <p className="dim">{tr("Nothing is called that.")}</p>}
@@ -306,7 +306,7 @@ export function BrollSheet({ dir, duration, time = 0, onClose, onSeek, selected 
           </figure>); })}</div>
       </section>}
       {!!picked.length && <div className="br-pics" role="group" aria-label={tr("Make videos")}>
-        <b>{picked.length}{" "}{tr("video")}{picked.length === 1 ? "" : "s"}{" "}{tr("chosen (")}{paidSeconds}{" "}{tr("s billed).")}</b>
+        <b>{picked.length}{" "}{tr("video")}{picked.length === 1 ? "" : pluralS}{" "}{tr("chosen (")}{paidSeconds}{" "}{tr("s billed).")}</b>
         <ModelSelect kind="video" label={tr("Video model")} value={videoPin} onChange={setVidOnce} />
         <ShapeSelect value={shape} onChange={setShape} />
         <label className="br-motion">{tr("How it moves (optional)")}<input value={motion} maxLength={300} onChange={(e) => setMotion(e.target.value)} placeholder={tr("Camera pushes in, the ring spins faster")} /></label>
@@ -314,7 +314,7 @@ export function BrollSheet({ dir, duration, time = 0, onClose, onSeek, selected 
         {follow ? <span className="dim">{tr("Following")}{" "}{follow.name} <button className="link" onClick={() => setFollow(null)}>{tr("Take it off")}</button></span>
           : <button className="btn small ghost" onClick={() => void chooseFollow()} title={tr("Only reference-to-video models can follow a video. Some bill its seconds too.")}>{tr("Follow a video…")}</button>}
         <span className="dim">{videoPin ? `${videoPin.provider === "fal" ? tr("The app has no price for some fal models; at fal's listed ${n} a second this is at most about ${n2}.", { n: FAL_LISTED_PER_S.toFixed(2), n2: (paidSeconds * FAL_LISTED_PER_S).toFixed(2) }) : tr("The price sheet shows the price (or credits) before anything is sent.")} Each picture is made the shot's keyframe first.` : tr("Choose a video model first.")}</span>
-        <button className="btn primary" disabled={!videoPin} onClick={() => setVconfirm(true)}>{tr("Make")}{" "}{picked.length}{" "}{tr("video")}{picked.length === 1 ? "" : "s"}…</button>
+        <button className="btn primary" disabled={!videoPin} onClick={() => setVconfirm(true)}>{tr("Make")}{" "}{picked.length}{" "}{tr("video")}{picked.length === 1 ? "" : pluralS}…</button>
       </div>}
       {vconfirm && videoPin && createPortal(<ConfirmRender count={picked.length} seconds={0} provider={videoPin.provider} model={videoPin.model} kind="video" dir={dir} shots={picked} modelId={videoPin.model} overrides={videoOver}
         onCancel={() => setVconfirm(false)} onConfirm={() => void makeVideos()} />, document.body)}

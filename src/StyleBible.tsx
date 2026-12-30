@@ -1,4 +1,4 @@
-import { t } from "./i18n";
+import { t, pluralS } from "./i18n";
 import { useCallback, useEffect, useState } from "react";
 import { Sheet } from "./Sheet";
 import { api, errorText, type StyleBibleRead } from "./api";
@@ -78,7 +78,7 @@ export function StyleBibleSheet({ dir, onClose, onChanged, onPickLook }: { dir: 
           <details className="set-card"><summary>{t("Keep your videos in one world")}</summary>
             <p className="dim sb-line">{t("A world is this video's art style, the rules above and its film-wide colour grade, and any characters you tick. Save it, then use it in your other videos.")}</p>
             {people.length > 0 && <fieldset className="sb-people"><legend className="dim">{t("Characters to keep in this world")}</legend>
-              {people.map((c) => <label key={c.id} className="check"><input type="checkbox" checked={picked.includes(c.id)} onChange={(e) => setPicked(e.target.checked ? [...picked, c.id] : picked.filter((x) => x !== c.id))} /> {c.name} <span className="dim">({c.pictures}{" "}{t("picture")}{c.pictures === 1 ? "" : "s"})</span></label>)}
+              {people.map((c) => <label key={c.id} className="check"><input type="checkbox" checked={picked.includes(c.id)} onChange={(e) => setPicked(e.target.checked ? [...picked, c.id] : picked.filter((x) => x !== c.id))} /> {c.name} <span className="dim">({c.pictures}{" "}{t("picture")}{c.pictures === 1 ? "" : pluralS})</span></label>)}
             </fieldset>}
             <div className="sb-world">
               <input className="text-input" aria-label={t("Name of this world")} placeholder={t("Name this world")} maxLength={60} value={worldName} onChange={(e) => setWorldName(e.target.value)} />

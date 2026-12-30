@@ -1,4 +1,4 @@
-import { t as tr } from "./i18n";
+import { t as tr, pluralS } from "./i18n";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { save } from "@tauri-apps/plugin-dialog";
 import { api, errorText, fmtTime, type Concept, type EngineEvent, type LoadedProject, type PlanCharacter, type PlanPlace, type PlanProp, type ProducerPlanView } from "./api";
@@ -455,12 +455,12 @@ function ShotList({ plan, busy, onEdit, onApprove }: { plan: ProducerPlanView; b
             <summary>
               <span className={`pr-sec-state ${ok ? "ok" : ""}`}>{ok ? <I.Check size={13} /> : <span>{i + 1}</span>}</span>
               <b>{g.name}</b><span className="dim num">{fmtTime(g.shots[0].start).slice(0, -3)}{" "}{tr("to")}{" "}{fmtTime(g.shots[g.shots.length - 1].end).slice(0, -3)}</span>
-              <span className="dim">{g.shots.length}{" "}{tr("shot")}{g.shots.length === 1 ? "" : "s"}</span>
+              <span className="dim">{g.shots.length}{" "}{tr("shot")}{g.shots.length === 1 ? "" : pluralS}</span>
               <span style={{ flex: 1 }} />
               <button className={`btn small ${ok ? "" : "primary"}`} disabled={busy} onClick={(e) => { e.preventDefault(); onApprove([g.name], !ok); }}>{ok ? tr("Approved · undo") : tr("Approve section")}</button>
             </summary>
             {moves.length > 0 && (
-              <details className="pr-moves-box"><summary><I.Dance size={14} />{" "}{tr("Movement in this section")}{" "}<span className="dim">{moves.length}{" "}{tr("move")}{moves.length === 1 ? "" : "s"}</span></summary>
+              <details className="pr-moves-box"><summary><I.Dance size={14} />{" "}{tr("Movement in this section")}{" "}<span className="dim">{moves.length}{" "}{tr("move")}{moves.length === 1 ? "" : pluralS}</span></summary>
                 <ul>{moves.map((m, k) => <li key={k}><b>{m.who}</b>: {m.name}. <span className="dim">{[m.action, m.footwork && `feet: ${m.footwork}`, m.arms && `arms: ${m.arms}`].filter(Boolean).join(" · ")}</span></li>)}</ul>
                 <p className="dim">{tr("To change the movement, tell the Producer on the Cast & world step.")}</p></details>)}
             <ul className="pr-shotlist">{g.shots.map((s) => <ShotRow key={s.id} s={s} plan={plan} busy={busy} onEdit={(p) => onEdit(s.id, p)} />)}</ul>

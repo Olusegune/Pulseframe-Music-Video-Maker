@@ -1,4 +1,4 @@
-import { t as tr } from "./i18n";
+import { t as tr, pluralS } from "./i18n";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Sheet } from "./Sheet";
 import { ModelChoice } from "./ModelChoice";
@@ -424,7 +424,7 @@ function LyricsStage({ dir, register, onError }: { dir: string; register: Regist
                   aria-label={tr("Lyrics")} placeholder={tr("[Verse 1]\nFirst line of the song…\n\n[Chorus]\n…")} />
         <div className="wiz-editor-foot">
           <span>{sections.length ? <>{tr("Sections:")}{" "}{sections.map((s, i) => <span key={i} className="wiz-tag">{s}</span>)}</> : tr("Tip: put [Verse], [Chorus], [Bridge] on their own lines.")}</span>
-          <span className="num">{lines}{" "}{tr("line")}{lines === 1 ? "" : "s"}</span>
+          <span className="num">{lines}{" "}{tr("line")}{lines === 1 ? "" : pluralS}</span>
         </div>
       </div>
       <p className="dim wiz-note">{tr("Saved as you type. Lyrics are timed to the song when PULSEFRAME maps it; you can adjust them later in the Studio.")}</p>

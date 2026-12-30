@@ -1,4 +1,4 @@
-import { t as tr } from "./i18n";
+import { t as tr, pluralS } from "./i18n";
 import { useCallback, useEffect, useState } from "react";
 import { Sheet } from "./Sheet";
 import { api, errorText, type Estimate } from "./api";
@@ -119,12 +119,12 @@ export function SupervisorSheet({ dir, onClose, onReview, onChanged }: { dir: st
         <DirectorChanges dir={dir} onChanged={onChanged} picture={pictureOf} />
         {l && <div className={`sup-summary ${l.summary.ready ? "ready" : ""}`}>
           {l.summary.ready ? <><I.Check size={16} /> <b>{tr("Release ready:")}</b>{" "}{tr("no open major findings.")}</> :
-            <><I.Alert size={16} /> <b>{tr("{major} major", { major: l.summary.major })}</b>{" "}{tr("finding")}{l.summary.major === 1 ? "" : "s"}{" "}{tr("to decide before release.")}</>}
+            <><I.Alert size={16} /> <b>{tr("{major} major", { major: l.summary.major })}</b>{" "}{tr("finding")}{l.summary.major === 1 ? "" : pluralS}{" "}{tr("to decide before release.")}</>}
           <span className="dim">{tr("{minor} minor · {info} notes · {decided} decided", { minor: l.summary.minor, info: l.summary.info, decided: l.summary.decided })}</span>
         </div>}
         <div className="sup-batches">
           {stale.length > 0 && <div className="sup-batch">
-            <span><b>{stale.length}{" "}{tr("video")}{stale.length === 1 ? "" : "s"}</b>{" "}{tr("made from an older keyframe:")}{" "}{stale.map((i) => i.shot).join(", ")}</span>
+            <span><b>{stale.length}{" "}{tr("video")}{stale.length === 1 ? "" : pluralS}</b>{" "}{tr("made from an older keyframe:")}{" "}{stale.map((i) => i.shot).join(", ")}</span>
             <button className="btn small" disabled={!!busy} onClick={() => priceBatch("stale", `Re-render ${stale.length} videos from their new keyframes`, stale.map((i) => i.id),
               stale.map((i) => i.shot), "video", "regenerate")}>{tr("Re-render these")}</button></div>}
           {(l?.groups ?? []).slice(0, 6).map((g) => <div key={g.id} className="sup-batch">
@@ -132,11 +132,11 @@ export function SupervisorSheet({ dir, onClose, onReview, onChanged }: { dir: st
             <button className="btn small ghost" disabled={!!busy} onClick={() => priceBatch(g.id, `${g.action === "fix" ? "Fix" : "Re-render"} ${g.shots.length} shots: ${g.title}`,
               g.items, g.shots, g.kind, g.action, g.render)}>{g.action === "fix" ? tr("Fix all") : tr("Re-render all")} {g.shots.length}</button></div>)}
           {backlog > 0 && <div className="sup-batch">
-            <span><b>{backlog}{" "}{tr("take")}{backlog === 1 ? "" : "s"}</b>{" "}{tr("never visually checked. PULSEFRAME no longer checks old takes on its own; check them now")}
+            <span><b>{backlog}{" "}{tr("take")}{backlog === 1 ? "" : pluralS}</b>{" "}{tr("never visually checked. PULSEFRAME no longer checks old takes on its own; check them now")}
               {route?.brain.local ? tr(" (free on your local model)") : tr(" (one AI look each, a few cents on OpenAI)")}?</span>
             <button className="btn small ghost" disabled={!!busy} onClick={runBacklog}>{busy === "backlog" ? tr("Checking…") : tr("Check {backlog}", { backlog: backlog })}</button></div>}
           {lip && lip.shots > 0 && <div className="sup-batch">
-            <span>{lipMsg || <>{tr("Lip-sync:")}{" "}<b>{lip.shots}{" "}{tr("singing shot")}{lip.shots === 1 ? "" : "s"}</b>{" "}{tr("can be checked (one AI look each")}{route?.brain.local ? tr(", free on your local model") : tr(", a few cents each on OpenAI")}).</>}</span>
+            <span>{lipMsg || <>{tr("Lip-sync:")}{" "}<b>{lip.shots}{" "}{tr("singing shot")}{lip.shots === 1 ? "" : pluralS}</b>{" "}{tr("can be checked (one AI look each")}{route?.brain.local ? tr(", free on your local model") : tr(", a few cents each on OpenAI")}).</>}</span>
             <button className="btn small ghost" disabled={!!busy} onClick={runLip}>{busy === "lip" ? tr("Checking…") : tr("Check lip-sync")}</button></div>}
           {batch && <div className="sup-confirm sup-batch-confirm">
             <span>{batch.label}{" "}{tr("on")}{" "}<b>{batch.provider}</b> ({batch.model.split("/").slice(-1)[0]}): <b>{batch.pricing ? tr("pricing…") : cost(batch.est, batch.kind)}</b></span>
