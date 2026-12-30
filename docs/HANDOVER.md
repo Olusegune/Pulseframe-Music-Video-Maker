@@ -39,14 +39,8 @@ To only try the app, install the setup .exe or unzip the portable build from the
 5. Owner only: turn on in-app updates (steps below), code-signing certificate, publish the draft 1.118.0 release, re-run `rafter` when quota returns, run `pip-audit` (never run).
 6. Film items: S02-04 lip-synced take not selected; overlay "Your text" at 65.5 to 69.5 s needs a decision before export.
 
-## Turn on in-app updates (owner, once)
-The updater is built and tested in code, but off until the update-signing key exists: `pubkey` in `src-tauri/tauri.conf.json` is empty on purpose, and a copy without it only offers the download page.
-1. In the repo folder run `powershell -ExecutionPolicy Bypass -File scripts/make-update-key.ps1`. Choose a password when asked. The private key is saved to `%USERPROFILE%\.tauri\pulseframe-update.key` and the public key is written into `tauri.conf.json`.
-2. Back up the key file and the password somewhere safe. If they are lost, installed copies can never be updated again. Never commit the key or paste it in chat; the script refuses to make a second key.
-3. On GitHub, Settings > Secrets and variables > Actions, add `TAURI_SIGNING_PRIVATE_KEY` (the whole key file) and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. The build then makes signed update files and `latest.json` by itself.
-4. Commit the `pubkey` change and release the next version. Copies built earlier (including 1.118.0) lack the key and keep using the download page.
-5. Releases stay drafts and the updater reads the newest *published* release, so nobody is offered an update until the owner publishes it.
-See `docs/UPDATES.md`.
+## In-app updates (on since 1.146.0)
+The update key was made on 2026-12-30 at `%USERPROFILE%\.tauri\pulseframe-update.key`, with no password. Back it up privately; if it is lost, installed copies can never be updated again. GitHub does not have the key, so its builds make no signed update files until the owner adds the secret `TAURI_SIGNING_PRIVATE_KEY`. Until then, attach the locally signed setup file, its `.sig` and `latest.json` to the release by hand. See `docs/UPDATES.md`.
 
 ## Open work
 - Draft PRs 34 and 35, and about 20 Dependabot PRs, are untouched.

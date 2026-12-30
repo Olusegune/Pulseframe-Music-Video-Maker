@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.146.0: updates from inside the app
+
+- Updated a building-block package that had a known security issue.
+- **PULSEFRAME can install a newer version itself.** It checks once a day (switch it off in Settings), and installs only after you press **Install and restart**. The download must be signed with PULSEFRAME's own key. Copies older than this one need installing by hand once.
+
 ## 1.145.0: Spanish and Japanese
 
 - **Spanish (Español) and Japanese (日本語)** for the screens: press the globe on the Home screen, or **Settings → This computer → Language**.

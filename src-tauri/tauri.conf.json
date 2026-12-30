@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "PULSEFRAME",
-  "version": "1.145.0",
+  "version": "1.146.0",
   "identifier": "com.pulseframe.app",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -65,7 +65,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDYzMzRCOUZCQzIwQTlEQTQKUldTa25RckMrN2swWTB4SGdPcUMvTVF1MzBtOVF4NHkvV2VreU5WM0x6a0tIVVJqREV3M0ZxNjkK",
       "endpoints": ["https://github.com/Olusegune/Pulseframe-Music-Video-Maker/releases/latest/download/latest.json"]
     }
   },
