@@ -49,7 +49,7 @@ Severity is the effect if it were exploited or went wrong, in this product's set
 | **S-09** | Low | **A `.pulse` file could fill the drive.** Each member's path was already checked, but nothing compared the size it expands to with the free space. | **fixed.** The declared size is compared with the free space before anything is written, with a plain message. Tests: `analysis/tests/test_packer_space.py`. |
 | **S-10** | Info | The agent's HTTP token is printed once to the terminal that started the server, and a tunnel the person opens makes the project readable to whoever holds it. | **accepted**; documented in `docs/AGENTS.md`; the server is read-and-propose only and local by default. |
 | **S-11** | Info | The UI opens URLs and reveals files through the opener permission. Every URL is a fixed address or one the engine takes from a fixed constant (the releases page, the ComfyUI download page, the online guide); files revealed are ones the app itself made. | **accepted.** |
-| **S-12** | Info | The installer is **not code-signed** and there is no signed updater. Windows warns on install; a user cannot verify the download except by its source. | **open**, a launch item (architecture risk R4; `docs/CODE_SIGNING.md`). |
+| **S-12** | Info | The installer is **not code-signed**. Windows warns on install. In-app updates are checked against PULSEFRAME's update key (1.146.0); the private key has no password and lives on the owner's computer. | **open** for code signing (architecture risk R4; `docs/CODE_SIGNING.md`). |
 
 ## 4. What was checked and found sound
 

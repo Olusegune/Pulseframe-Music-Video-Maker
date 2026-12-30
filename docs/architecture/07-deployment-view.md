@@ -75,4 +75,4 @@ Releases are made by tagging; today the installers are unsigned (no certificate 
 
 ## 7.4 Updates
 
-The program does not update itself. *Settings → Updates* (or an optional daily check, off by default) reads the public release list on GitHub and links to the releases page; the person downloads and runs the new installer. Engine code updates with the program; the Python environment persists across updates.
+*Settings → Updates* (and a daily check that can be switched off) reads the public release list on GitHub. A build that carries the public update key can install a newer release after the person presses **Install**; the download is refused unless it was signed with the private key. Other copies get a link to the releases page. Engine code updates with the program; the Python environment persists across updates.

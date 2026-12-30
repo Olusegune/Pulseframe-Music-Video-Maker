@@ -2,11 +2,11 @@
 
 Installed copies can download and install a newer release. This needs a signing key that only the owner holds. It is separate from, and does not replace, a code-signing certificate (docs/CODE_SIGNING.md).
 
-## Once
+## The key
 
-1. Run `powershell -ExecutionPolicy Bypass -File scripts/make-update-key.ps1` and choose a password.
-2. Add the two GitHub secrets it names, and commit the change to `src-tauri/tauri.conf.json`.
-3. Back up the key and password somewhere safe. If they are lost, installed copies cannot be updated and users must download again by hand.
+Made on 2026-12-30: `%USERPROFILE%\.tauri\pulseframe-update.key`, no password; its public half is in `src-tauri/tauri.conf.json`. Never commit it. Back it up privately: if it is lost, installed copies cannot be updated and users must download again by hand.
+
+GitHub builds sign updates only when the repository secret `TAURI_SIGNING_PRIVATE_KEY` holds the key. Without it, build on the owner's computer and attach the setup file, its `.sig` and `latest.json` to the release. The signature belongs to that exact file, so replace the setup file GitHub built.
 
 ## Each release
 
