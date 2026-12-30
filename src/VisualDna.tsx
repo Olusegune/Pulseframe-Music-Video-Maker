@@ -1,4 +1,4 @@
-import { t } from "./i18n";
+import { t, pluralS } from "./i18n";
 import { useEffect, useState } from "react";
 import { api } from "./api";
 import { Fold } from "./Fold";
@@ -35,7 +35,7 @@ export function VisualDna({ dir }: { dir: string }) {
           <dt>{t("Look")}</dt><dd>{d.look.name}{d.other_looks.scenes + d.other_looks.shots ? t(", with another look in {scenes} scene{n} and {shots} shot{n2}", { scenes: d.other_looks.scenes, n: d.other_looks.scenes === 1 ? "" : "s", shots: d.other_looks.shots, n2: d.other_looks.shots === 1 ? "" : "s" }) : ""}</dd>
           <dt>{t("Picture model")}</dt><dd>{d.model.baseline ?? t("not chosen yet")} <span className="dim">· {d.model.policy}</span></dd>
           <dt>{t("People")}</dt><dd>{d.people.length ? d.people.map((p) => `${p.name} (${p.pictures} picture${p.pictures === 1 ? "" : "s"})`).join(", ") : t("none yet")}</dd>
-          <dt>{t("Things")}</dt><dd>{d.things.wardrobe}{" "}{t("wardrobe,")}{" "}{d.things.prop}{" "}{t("prop")}{d.things.prop === 1 ? "" : "s"}, {d.things.set}{" "}{t("place")}{d.things.set === 1 ? "" : "s"}</dd>
+          <dt>{t("Things")}</dt><dd>{d.things.wardrobe}{" "}{t("wardrobe,")}{" "}{d.things.prop}{" "}{t("prop")}{d.things.prop === 1 ? "" : pluralS}, {d.things.set}{" "}{t("place")}{d.things.set === 1 ? "" : pluralS}</dd>
           <dt>{t("Measured")}</dt><dd>{d.style.scored ? t("{scored} keyframe{n} scored, {drifting_count} under {threshold}", { scored: d.style.scored, n: d.style.scored === 1 ? "" : "s", drifting_count: d.style.drifting_count, threshold: d.style.threshold }) : t("not measured yet")}{d.style.drifting.length ? `: ${d.style.drifting.join(", ")}` : ""}</dd>
         </dl>
         {d.style.drifting_count > 0 && <button className="btn small" onClick={() => window.dispatchEvent(new Event("pf-open-supervisor"))}>{t("Review in the Supervisor")}</button>}

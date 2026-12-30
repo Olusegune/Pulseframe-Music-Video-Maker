@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.145.0: Spanish and Japanese
+
+- **Spanish (Español) and Japanese (日本語)** for the screens: press the globe on the Home screen, or **Settings → This computer → Language**.
+- Still in English: what is sent to the picture and video models, your own writing, preset, look and dance names, the user guide, and most messages from the engine.
+- The translations have not been reviewed by a native speaker.
+
 ## 1.144.0: fal as the backup for lip-sync
 
 - **A failed Kie lip-sync can go to fal** from the Render queue: **Lip-sync with fal instead** sends the same take, after showing the price. It appears when a fal key is saved.

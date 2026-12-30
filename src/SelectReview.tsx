@@ -1,4 +1,4 @@
-import { t as tr } from "./i18n";
+import { t as tr, pluralS } from "./i18n";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Sheet } from "./Sheet";
 import { api, errorText, fmtTime, type BoardShot, type Estimate, type Job, type Section } from "./api";
@@ -263,7 +263,7 @@ ${REMAKE_NOTE}`;
         </>}
 
         {step === "video" && <>
-          <p className="sub">{tr("Video is made only for the")}{" "}{chosenN}{" "}{tr("shot")}{chosenN === 1 ? "" : "s"}{" "}{tr("with a chosen keyframe. Takes you already have are kept; compare them in each shot's viewer and choose the one that goes in the video.")}</p>
+          <p className="sub">{tr("Video is made only for the")}{" "}{chosenN}{" "}{tr("shot")}{chosenN === 1 ? "" : pluralS}{" "}{tr("with a chosen keyframe. Takes you already have are kept; compare them in each shot's viewer and choose the one that goes in the video.")}</p>
           <div className="sr-grid">
             {ids.filter((id) => opts[id]?.chosen).map((id) => (
               <div key={id} className="sr-cell on static">

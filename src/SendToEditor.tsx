@@ -1,4 +1,4 @@
-import { t as tr } from "./i18n";
+import { t as tr, pluralS } from "./i18n";
 import { useState } from "react";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { Sheet } from "./Sheet";
@@ -40,7 +40,7 @@ export function SendToEditor({ dir, onClose, onExport }: { dir: string; onClose:
       {pkg && <div className="editor-done" role="status">
         <div className="status-ok">{pkg.target === "aftereffects" ? tr("Script and lists for {app} are ready.", { app: pkg.app }) : tr("Import file for {app} is ready.", { app: pkg.app })}</div>
         <div className="dim">{pkg.steps}</div>
-        <div className="dim">{pkg.shot_clips}{" "}{tr("shot")}{pkg.shot_clips === 1 ? "" : "s"}{pkg.cutaway_clips ? tr(" and {cutaway_clips} cutaway{n}", { cutaway_clips: pkg.cutaway_clips, n: pkg.cutaway_clips === 1 ? "" : "s" }) : ""}{" "}{tr("from")}{" "}{pkg.film}.
+        <div className="dim">{pkg.shot_clips}{" "}{tr("shot")}{pkg.shot_clips === 1 ? "" : pluralS}{pkg.cutaway_clips ? tr(" and {cutaway_clips} cutaway{n}", { cutaway_clips: pkg.cutaway_clips, n: pkg.cutaway_clips === 1 ? "" : "s" }) : ""}{" "}{tr("from")}{" "}{pkg.film}.
           {pkg.missing.length > 0 ? tr(" {n} shot{n2} no take yet and {n3} left out.", { n: pkg.missing.length, n2: pkg.missing.length === 1 ? " has" : "s have", n3: pkg.missing.length === 1 ? "is" : "are" }) : ""}</div>
         <button className="link" onClick={() => revealItemInDir(pkg.path)}>{pkg.target === "aftereffects" ? tr("Show the script") : tr("Show the import file")}</button>
       </div>}

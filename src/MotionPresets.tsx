@@ -1,4 +1,4 @@
-import { t } from "./i18n";
+import { t, pluralS } from "./i18n";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Sheet } from "./Sheet";
 import { api, errorText, type MotionCatalog, type MotionPlan } from "./api";
@@ -64,7 +64,7 @@ export function MotionSheet({ dir, onClose, onChanged, showcase }: { dir: string
       {err && <div className="error-text" role="alert">{err}</div>}
       {note && <div className="status-ok" role="status"><I.Check size={16} /> {note}</div>}
       {!cat ? <p className="dim">{t("Loading…")}</p> : <>
-        <p className="dim mtn-song">{t("The song:")}{" "}{cat.song.lines}{" "}{t("timed lyric line")}{cat.song.lines === 1 ? "" : "s"}, {cat.song.sections}{" "}{t("section")}{cat.song.sections === 1 ? "" : "s"}{cat.song.tempo ? t(", tempo known") : t(", no tempo yet")}{t(". This project has")}{" "}{cat.layers}{" "}{t("of")}{" "}{cat.max_layers}{" "}{t("layers.")}</p>
+        <p className="dim mtn-song">{t("The song:")}{" "}{cat.song.lines}{" "}{t("timed lyric line")}{cat.song.lines === 1 ? "" : pluralS}, {cat.song.sections}{" "}{t("section")}{cat.song.sections === 1 ? "" : pluralS}{cat.song.tempo ? t(", tempo known") : t(", no tempo yet")}{t(". This project has")}{" "}{cat.layers}{" "}{t("of")}{" "}{cat.max_layers}{" "}{t("layers.")}</p>
         <div className="mtn-main">
           <div className="mtn-list">
             {kinds.map((k) => <section key={k} aria-label={KIND_LABEL[k]}><h3>{KIND_LABEL[k]}</h3>

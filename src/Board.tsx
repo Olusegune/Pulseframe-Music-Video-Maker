@@ -1,4 +1,4 @@
-import { t as tr } from "./i18n";
+import { t as tr, pluralS } from "./i18n";
 import { retryRender } from "./retry";
 import { planFit } from "./takeWindowMath";
 import { AffectedShots } from "./AffectedShots";
@@ -258,7 +258,7 @@ function PromptView({ dir, shot }: { dir: string; shot: string }) {
       {!res && !err && <p className="dim"><span className="spin sm" />{" "}{tr("Building the request…")}</p>}
       {err && <p className="error-text">{err}</p>}
       {res && <><pre className="vs-prompt-text">{res.prompt || tr("(this model takes no text prompt)")}</pre>
-        {res.refs.length > 0 && <p className="dim">{tr("With")}{" "}{res.refs.length}{" "}{tr("reference image")}{res.refs.length === 1 ? "" : "s"}: {res.refs.join(", ")}</p>}</>}
+        {res.refs.length > 0 && <p className="dim">{tr("With")}{" "}{res.refs.length}{" "}{tr("reference image")}{res.refs.length === 1 ? "" : pluralS}: {res.refs.join(", ")}</p>}</>}
     </details>
   );
 }
@@ -457,7 +457,7 @@ export function ApproveKeyframes({ dir, pending, onClose, onDone }: {
   };
   return (
     <Sheet onDismiss={onClose} label={tr("Approve keyframes")} className="approve-sheet">
-        <div className="vs-head"><h2>{tr("Approve")}{" "}{chosen.length}{" "}{tr("keyframe")}{chosen.length === 1 ? "" : "s"}</h2><div style={{ flex: 1 }} />
+        <div className="vs-head"><h2>{tr("Approve")}{" "}{chosen.length}{" "}{tr("keyframe")}{chosen.length === 1 ? "" : pluralS}</h2><div style={{ flex: 1 }} />
           <button className="icon-btn" onClick={onClose} aria-label={tr("Close")}><I.Close size={18} /></button></div>
         <p className="sub">{tr("The newest keyframe of each shot that doesn't have one approved yet. Click any you don't want; you can make another for those later. Approved keyframes are where each video render starts. Shots that already have one keep it.")}</p>
         <div className="approve-grid">

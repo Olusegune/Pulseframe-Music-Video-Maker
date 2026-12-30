@@ -1,4 +1,4 @@
-import { t as tr } from "./i18n";
+import { t as tr, pluralS } from "./i18n";
 import { EnhanceAdvice } from "./EnhanceAdvice";
 import { EditorBridge } from "./EditorBridge";
 import { useEffect, useState } from "react";
@@ -101,7 +101,7 @@ export function ExportSheet({ dir, projectAspect, shots, rendered, title, durati
         {pkg.missing.length > 0 ? tr(" {n} shot{n2} no take yet and {n3} left out of the shots timeline.", { n: pkg.missing.length, n2: pkg.missing.length === 1 ? " has" : "s have", n3: pkg.missing.length === 1 ? "is" : "are" }) : ""}
         {" "}{tr("The files are used where they are: keep them in place, or relink in")}{" "}{pkg.app}{" "}{tr("if you move them.")}</div>
       {!!pkg.stems?.length && <div className="dim">{tr("Audio tracks:")}{" "}{pkg.stems.map((s) => s.name.replace(/\.wav$/, "")).join(", ")}.</div>}
-      {!!pkg.markers && <div className="dim">{pkg.markers}{" "}{tr("marker")}{pkg.markers === 1 ? "" : "s"}{" "}{tr("for the song's sections and the spoken lines.")}</div>}
+      {!!pkg.markers && <div className="dim">{pkg.markers}{" "}{tr("marker")}{pkg.markers === 1 ? "" : pluralS}{" "}{tr("for the song's sections and the spoken lines.")}</div>}
       {(pkg.captions || pkg.edl) && <div className="dim">{tr("Also written:")}{" "}{[pkg.captions && tr("captions (.srt)"), pkg.edl && tr("the cuts (.edl)")].filter(Boolean).join(" and ")}.</div>}
       <button className="link" onClick={() => revealItemInDir(pkg.path)}>{pkg.target === "aftereffects" ? tr("Show the script") : tr("Show the import file")}</button>
     </div>}
@@ -156,7 +156,7 @@ export function ExportSheet({ dir, projectAspect, shots, rendered, title, durati
         {sum && !result && <div className={`exp-sum ${sum.major || sum.none || sum.stale ? "warn" : "ok"}`}>
           <div className="exp-counts"><span><b>{sum.video}</b>{" "}{tr("video")}</span><span><b>{sum.still}</b>{" "}{tr("moving stills")}</span>
             <span><b>{sum.none}</b>{" "}{tr("storyboard cards")}</span></div>
-          {(sum.major > 0 || sum.stale > 0) ? <div>{sum.major > 0 && <>{sum.major}{" "}{tr("serious finding")}{sum.major === 1 ? "" : "s"}{" "}{tr("still open.")}{" "}</>}
+          {(sum.major > 0 || sum.stale > 0) ? <div>{sum.major > 0 && <>{sum.major}{" "}{tr("serious finding")}{sum.major === 1 ? "" : pluralS}{" "}{tr("still open.")}{" "}</>}
             {sum.stale > 0 && <>{sum.stale === 1 ? tr("{n} video was made from an older keyframe.", { n: sum.stale }) : tr("{n} videos were made from an older keyframe.", { n: sum.stale })}{" "}</>}
             <button className="link" onClick={() => { onClose(); window.dispatchEvent(new Event("pf-open-supervisor")); }}>{tr("Review in the Supervisor")}</button>{" "}{tr("or export as it is.")}</div>
             : <div>{tr("Nothing serious is open")}{sum.minor ? tr(" ({minor} minor notes)", { minor: sum.minor }) : ""}.</div>}
@@ -267,7 +267,7 @@ export function ExportSheet({ dir, projectAspect, shots, rendered, title, durati
               {tr("Loudness")}{" "}{result.loudness.lufs}{" "}{tr("LUFS")}{result.loudness.true_peak_db != null ? tr(", peak {true_peak_db} dB", { true_peak_db: result.loudness.true_peak_db }) : ""}.
               {result.loudness.lufs > -11 ? tr(" Louder than most streaming sites play (about -14 LUFS), so they will turn it down.") : result.loudness.lufs < -20 ? tr(" Quiet next to most films (streaming sites play at about -14 LUFS).") : tr(" Close to what streaming sites play (about -14 LUFS).")}</div>}
             {!!result.captions && <div className="dim">{tr("Lyric captions drawn")}{result.subtitles ? <>{tr("; subtitles file written:")}{" "}<span style={{ wordBreak: "break-all" }}>{result.subtitles}</span></> : "."}</div>}
-            {!!result.overlays && <div className="dim">{result.overlays}{" "}{tr("on-screen text")}{result.overlays === 1 ? "" : "s"}{" "}{tr("drawn.")}</div>}
+            {!!result.overlays && <div className="dim">{result.overlays}{" "}{tr("on-screen text")}{result.overlays === 1 ? "" : pluralS}{" "}{tr("drawn.")}</div>}
             {!!result.overlay_skipped?.length && <div className="error-text" role="alert">{result.overlay_skipped.length === 1 ? tr("One on-screen layer was left out") : tr("{n} on-screen layers were left out", { n: result.overlay_skipped.length })}: {result.overlay_skipped.slice(0, 4).map((x) => `${x.name} (${x.why})`).join(" ")}{" "}{tr("The rest are in the film.")}</div>}
             {result.overlay_error && <div className="error-text">{tr("On-screen text wasn't added: {overlay_error} The film itself is fine.", { overlay_error: result.overlay_error })}</div>}
             {handoff}
@@ -375,7 +375,7 @@ function GuardResult({ g }: { g: NonNullable<ExportResult["guardian"]> }) {
       {bad ? <b>{tr("The finished film does not match the plan.")}</b> : found.length ? <b>{tr("The film is made; a few things to look at.")}</b>
         : <b>{tr("Checked:")}{" "}{g.checked_shots ?? 0}{" "}{tr("shots show the footage the plan promised, and nothing is missing.")}</b>}
       {found.length > 0 && <ul>{found.slice(0, 8).map((f, i) => <li key={i}>{f.message}</li>)}{found.length > 8 && <li>{tr("…and")}{" "}{found.length - 8}{" "}{tr("more in the report.")}</li>}</ul>}
-      {!!g.unused_s && g.unused_s > 0 && <div className="dim">{Math.round(g.unused_s)}{" "}{tr("s of generated footage was left out of")}{" "}{g.unused_shots}{" "}{tr("shot")}{g.unused_shots === 1 ? "" : "s"}.</div>}
+      {!!g.unused_s && g.unused_s > 0 && <div className="dim">{Math.round(g.unused_s)}{" "}{tr("s of generated footage was left out of")}{" "}{g.unused_shots}{" "}{tr("shot")}{g.unused_shots === 1 ? "" : pluralS}.</div>}
       {g.report && <div className="dim" style={{ wordBreak: "break-all" }}>{tr("Report: {report}", { report: g.report })}</div>}
     </div>
   );

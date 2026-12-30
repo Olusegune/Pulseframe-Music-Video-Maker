@@ -1,4 +1,4 @@
-import { t as tr } from "./i18n";
+import { t as tr, pluralS } from "./i18n";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Sheet } from "./Sheet";
 import { api, errorText, type CleanupItem, type CleanupScan } from "./api";
@@ -100,7 +100,7 @@ export function CleanupSheet({ dir, onClose, onChanged }: { dir: string; onClose
           <span>{chosen.length}{" "}{tr("chosen ·")}{" "}{size(chosenBytes)}</span><div style={{ flex: 1 }} />
           <button className="btn primary" disabled={!chosen.length || !!busy || !!scan.rendering} onClick={remove}><I.Trash size={14} /> {busy === "remove" ? tr("Moving…") : tr("Move to trash")}</button></div>}
         {scan && scan.trash.files > 0 && <div className="cl-trash">
-          <I.Trash size={15} /> <span><b>{tr("Trash")}</b> {scan.trash.files}{" "}{tr("file")}{scan.trash.files === 1 ? "" : "s"} · {size(scan.trash.bytes)}</span><div style={{ flex: 1 }} />
+          <I.Trash size={15} /> <span><b>{tr("Trash")}</b> {scan.trash.files}{" "}{tr("file")}{scan.trash.files === 1 ? "" : pluralS} · {size(scan.trash.bytes)}</span><div style={{ flex: 1 }} />
           <button className="btn small" disabled={!!busy} onClick={restore}>{tr("Restore all")}</button>
           <button className="btn small ghost danger" disabled={!!busy} onClick={empty}>{tr("Empty trash…")}</button></div>}
       </Sheet>

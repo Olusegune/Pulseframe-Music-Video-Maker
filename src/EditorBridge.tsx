@@ -1,4 +1,4 @@
-import { t } from "./i18n";
+import { t, pluralS } from "./i18n";
 import { useState } from "react";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { api, errorText } from "./api";
@@ -37,7 +37,7 @@ export function EditorBridge({ dir, film, stems }: { dir: string; film: string |
         onClick={() => run("estimate", () => api.editorBridge<Estimate>(dir, "estimate", data), (r) => { setEst(r); setPkg(null); setOtio(null); })}>{busy === "estimate" ? t("Measuring…") : t("Portable package…")}</button>
       {err && <div className="error-text" role="alert">{err}</div>}
       {est && !pkg && <div className="editor-done" role="group" aria-label={t("Portable package")}>
-        <div className="dim">{t("This copies")}{" "}{est.files}{" "}{t("media file")}{est.files === 1 ? "" : "s"}, {mb(est.bytes)}{t(", into a new folder in this project's exports. Nothing is overwritten.")}{!est.room ? t(" The drive does not have room for it.") : ""}</div>
+        <div className="dim">{t("This copies")}{" "}{est.files}{" "}{t("media file")}{est.files === 1 ? "" : pluralS}, {mb(est.bytes)}{t(", into a new folder in this project's exports. Nothing is overwritten.")}{!est.room ? t(" The drive does not have room for it.") : ""}</div>
         <button className="btn sm" disabled={!est.room || !!busy} onClick={() => run("portable", () => api.editorBridge<Portable>(dir, "portable", data), (r) => { setPkg(r); setEst(null); })}>{busy === "portable" ? t("Copying…") : t("Copy {n} and make it", { n: mb(est.bytes) })}</button>
         <button className="link" onClick={() => setEst(null)}>{t("Cancel")}</button>
       </div>}

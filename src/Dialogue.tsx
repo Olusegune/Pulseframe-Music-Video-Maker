@@ -1,4 +1,4 @@
-import { t as tr } from "./i18n";
+import { t as tr, pluralS } from "./i18n";
 import { useEffect, useMemo, useState } from "react";
 import { Sheet } from "./Sheet";
 import { open } from "@tauri-apps/plugin-dialog";
@@ -134,8 +134,8 @@ export function DialogueEditor({ item, characters, voices, onVoices, onClose, on
         <button className="btn ghost sm" onClick={() => { setDirty(true); setD({ ...d, lines: [...d.lines, blank(d.lines[d.lines.length - 2]?.character ?? names[0] ?? "")] }); }}>{tr("+ Line")}</button>
 
         {unvoiced.length > 0 && <p className="fr-note warn">{tr("No voice yet for")}{" "}{unvoiced.join(", ")}. <button className="link" onClick={onVoices}>{tr("Cast voices")}</button></p>}
-        {voiced && native && <p className="dim">{d.timings!.length}{" "}{tr("line")}{d.timings!.length === 1 ? "" : "s"}{" "}{tr("ready, timed from the words.")}</p>}
-        {voiced && !native && <div className="dlg-audio"><audio controls src={audio} /><span className="dim">{d.timings!.length}{" "}{tr("line")}{d.timings!.length === 1 ? "" : "s"}{d.timings!.some((t) => t.recording) ? tr(", {n} from your recordings", { n: d.timings!.filter((t) => t.recording).length }) : tr(" voiced")}</span></div>}
+        {voiced && native && <p className="dim">{d.timings!.length}{" "}{tr("line")}{d.timings!.length === 1 ? "" : pluralS}{" "}{tr("ready, timed from the words.")}</p>}
+        {voiced && !native && <div className="dlg-audio"><audio controls src={audio} /><span className="dim">{d.timings!.length}{" "}{tr("line")}{d.timings!.length === 1 ? "" : pluralS}{d.timings!.some((t) => t.recording) ? tr(", {n} from your recordings", { n: d.timings!.filter((t) => t.recording).length }) : tr(" voiced")}</span></div>}
         {d.stale && d.timings?.length ? <p className="fr-note warn">{native ? tr("The lines or the way they are spoken changed: prepare the scene again.") : tr("The lines changed since the scene was voiced: voice it again (unchanged lines are reused for free).")}</p> : null}
         {(progress || err) && <p className={err ? "error-text" : "dim"} role={err ? "alert" : "status"}>{err || progress}</p>}
         <div className="sheet-actions">

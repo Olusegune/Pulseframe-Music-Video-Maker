@@ -1,4 +1,4 @@
-import { t as tr } from "./i18n";
+import { t as tr, pluralS } from "./i18n";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { api, AUTO_IMAGE_MODEL, errorText, type CatalogItem, type KeyStatus, type PictureCard } from "./api";
@@ -214,7 +214,7 @@ export function Pictures({ dir, onDone, onError }: { dir: string; onDone: () => 
         </div>
         {waiting.length > 1 && <button className="btn" onClick={approveAll} disabled={!!busy}><I.Check size={14} />{" "}{tr("Approve all")}{" "}{waiting.length}</button>}
         {ids.length > 0 && <Cta icon={<I.ImageIcon size={16} />} busy={!!busy} disabled={!est || over || noKey || noFlow} onClick={makeBatch}
-                                price={est?.usd != null ? `$${est.usd.toFixed(2)}` : undefined}>{tr("Make")}{" "}{ids.length}{" "}{tr("picture")}{ids.length === 1 ? "" : "s"}</Cta>}
+                                price={est?.usd != null ? `$${est.usd.toFixed(2)}` : undefined}>{tr("Make")}{" "}{ids.length}{" "}{tr("picture")}{ids.length === 1 ? "" : pluralS}</Cta>}
         <button className={`btn ${ids.length || waiting.length ? "ghost" : "primary"}`} onClick={onDone} disabled={!!busy}>{tr("Open in the Studio")}{" "}<I.ArrowRight size={14} /></button>
       </div>
     </section>

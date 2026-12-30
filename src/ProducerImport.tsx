@@ -1,4 +1,4 @@
-import { t } from "./i18n";
+import { t, pluralS } from "./i18n";
 import { useEffect, useState } from "react";
 import { Sheet } from "./Sheet";
 import { open } from "@tauri-apps/plugin-dialog";
@@ -75,7 +75,7 @@ export function ProducerImport({ onClose, onOpen, initial, into, onImported }: {
           <div className="pi-title"><b>{info.title}</b>{info.readiness && <span className={`chip pi-ready ${info.readiness.startsWith("READY") ? (info.readiness === "READY" ? "ok" : "warn") : "no"}`}>{info.readiness}</span>}</div>
           <div className="pi-counts">{Object.entries(info.counts).filter(([, n]) => n > 0).map(([k, n]) => <span key={k}><b>{n}</b> {LABEL[k] ?? k}</span>)}
             {Object.values(info.counts).every((n) => !n) && <span className="dim">{t("The package is empty.")}</span>}</div>
-          {theirs && <div className="dim">{t("ProducerOne package")}{info.mode === "draft" ? t(", marked draft") : ""}: {info.files}{" "}{t("approved picture")}{info.files === 1 ? "" : "s"}{" "}{t("to bring in.")}</div>}
+          {theirs && <div className="dim">{t("ProducerOne package")}{info.mode === "draft" ? t(", marked draft") : ""}: {info.files}{" "}{t("approved picture")}{info.files === 1 ? "" : pluralS}{" "}{t("to bring in.")}</div>}
           {into && !theirs && <div className="pi-missing"><I.Alert size={13} />{" "}{t("This is not a ProducerOne package. Import it from the home screen, as a new project.")}</div>}
           {!done && choices.length > 0 && <>
             <div className="wiz-row"><span className="dim">{t("{picked} of {n} chosen", { picked: picked, n: choices.length })}</span>
@@ -96,7 +96,7 @@ export function ProducerImport({ onClose, onOpen, initial, into, onImported }: {
             : (info.shots_with_cues ?? 0) > 0 && <div className="pi-missing"><I.Alert size={13} /> {info.shots_with_cues}{" "}{t("shots are placed by lyric cues, but this package has no plain-text lyrics file, so those shots will be spread by section instead. Add lyrics in the Studio after importing, then re-import to place them.")}</div>}
           {(info.without_images?.length ?? 0) > 0 && <div className="pi-missing"><I.Alert size={13} /> {info.without_images!.length}{" "}{t("of the")}
             {" "}{(info.counts.characters ?? 0) + (info.counts.wardrobe ?? 0) + (info.counts.props ?? 0) + (info.counts.environments ?? 0)}{" "}{t("characters, outfits, props and places have no picture in this package (written specs only):")}{" "}{info.without_images!.slice(0, 5).map((x) => x.name).join(", ")}{info.without_images!.length > 5 ? "…" : ""}{t(". They reach the prompts as words, but a model has nothing to look at for them. Add an image to each in the Reference library, or have this package's producer include them.")}</div>}
-          {info.missing.length > 0 && <div className="pi-missing"><I.Alert size={13} /> {info.missing.length}{" "}{t("file")}{info.missing.length === 1 ? "" : "s"}{" "}{t("named in the package")}
+          {info.missing.length > 0 && <div className="pi-missing"><I.Alert size={13} /> {info.missing.length}{" "}{t("file")}{info.missing.length === 1 ? "" : pluralS}{" "}{t("named in the package")}
             {info.missing.length === 1 ? t(" isn't") : t(" aren't")}{" "}{t("in it:")}{" "}{info.missing.slice(0, 4).map((m) => `${m.asset} (${m.file.split(/[\\/]/).pop()})`).join(", ")}
             {info.missing.length > 4 ? "…" : ""}{t(". You can still import; they're listed in the Production Supervisor to add later.")}</div>}
           {!theirs && !info.counts.shots && <div className="dim">{t("No shot plan in this package: after importing, plan the shots in the Studio as usual (Direct My Video, a script, or cut on the beat).")}</div>}

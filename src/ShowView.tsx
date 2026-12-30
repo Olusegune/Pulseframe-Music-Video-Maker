@@ -1,4 +1,4 @@
-import { t as tr } from "./i18n";
+import { t as tr, pluralS } from "./i18n";
 import { useCallback, useEffect, useState } from "react";
 import { Sheet } from "./Sheet";
 import { open } from "@tauri-apps/plugin-dialog";
@@ -104,7 +104,7 @@ export function ShowView({ dir, onOpenItem, onHome }: { dir: string; onOpenItem:
         <div className="show-title">
           <input className="show-name" defaultValue={st.title} aria-label={tr("Show title")}
                  onBlur={(e) => e.target.value.trim() && e.target.value !== st.title && act("rename", () => api.show("rename", dir, { title: e.target.value }))} />
-          <span className="dim num">{all.length}{" "}{tr("item")}{all.length === 1 ? "" : "s"} · {mins(st.duration)}</span>
+          <span className="dim num">{all.length}{" "}{tr("item")}{all.length === 1 ? "" : pluralS} · {mins(st.duration)}</span>
         </div>
         <div className="show-actions">
           <button className="btn ghost" disabled={!!busy} onClick={chooseScript} title={tr("Build acts, numbers and scenes from a script")}>{tr("Import script…")}</button>
@@ -210,8 +210,8 @@ export function ShowView({ dir, onOpenItem, onHome }: { dir: string; onOpenItem:
           {script.err && <p className="error-text" role="alert">{script.err}</p>}
           {!script.plan && !script.err && <p className="dim">{tr("Reading the script…")}</p>}
           {script.plan && <>
-            <p><b>{script.plan.totals.acts}</b>{" "}{tr("act")}{script.plan.totals.acts === 1 ? "" : "s"}, <b>{script.plan.totals.numbers}</b>{" "}{tr("number")}{script.plan.totals.numbers === 1 ? "" : "s"},
-              {" "}<b>{script.plan.totals.scenes}</b>{" "}{tr("spoken scene")}{script.plan.totals.scenes === 1 ? "" : "s"}, <b>{script.plan.totals.lines}</b>{" "}{tr("line")}{script.plan.totals.lines === 1 ? "" : "s"}{" "}{tr("of dialogue.")}
+            <p><b>{script.plan.totals.acts}</b>{" "}{tr("act")}{script.plan.totals.acts === 1 ? "" : pluralS}, <b>{script.plan.totals.numbers}</b>{" "}{tr("number")}{script.plan.totals.numbers === 1 ? "" : pluralS},
+              {" "}<b>{script.plan.totals.scenes}</b>{" "}{tr("spoken scene")}{script.plan.totals.scenes === 1 ? "" : pluralS}, <b>{script.plan.totals.lines}</b>{" "}{tr("line")}{script.plan.totals.lines === 1 ? "" : pluralS}{" "}{tr("of dialogue.")}
               {script.plan.characters.length > 0 && <>{" "}{tr("Characters:")}{" "}{script.plan.characters.join(", ")}.</>}</p>
             {script.plan.acts.map((a, i) => <div key={i}><b>{a.name}</b>
               <ul className="script-items">{a.items.map((it, k) => <li key={k}>{it.kind === "number" ? "♪" : "”"} {it.title}

@@ -1,4 +1,4 @@
-import { t as tr } from "./i18n";
+import { t as tr, pluralS } from "./i18n";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Sheet } from "./Sheet";
 import { open } from "@tauri-apps/plugin-dialog";
@@ -84,7 +84,7 @@ export function BudgetSheet({ dir, budget, onClose }: { dir: string; budget: Sho
     <Sheet onDismiss={onClose} label={tr("Show budget")} onSubmit={save} style={{ width: "min(520px, calc(100vw - 48px))" }}>
         <h2>{tr("Show budget")}</h2>
         <p>{tr("Spent so far across every number and scene:")}{" "}<b>{money(budget.spent_usd)}</b>{" "}{tr("(Kie credits counted at their published rate).")}</p>
-        {budget.rate_per_shot !== null && <p className="dim">{tr("About")}{" "}{money(budget.rate_per_shot)}{" "}{tr("per rendered shot so far.")}{" "}{budget.remaining_shots}{" "}{tr("shot")}{budget.remaining_shots === 1 ? "" : "s"}{" "}{tr("still to render")}
+        {budget.rate_per_shot !== null && <p className="dim">{tr("About")}{" "}{money(budget.rate_per_shot)}{" "}{tr("per rendered shot so far.")}{" "}{budget.remaining_shots}{" "}{tr("shot")}{budget.remaining_shots === 1 ? "" : pluralS}{" "}{tr("still to render")}
           {budget.estimate_remaining_usd !== null && <>{tr(", roughly")}{" "}{money(budget.estimate_remaining_usd)}{" "}{tr("more at that rate")}</>}{tr(". A guide only: free ComfyUI renders will bring it down.")}</p>}
         {err && <p className="error-text" role="alert">{err}</p>}
         <label className="field"><span>{tr("Budget cap in US dollars (empty for none)")}</span>

@@ -1,4 +1,4 @@
-import { t } from "./i18n";
+import { t, pluralS } from "./i18n";
 import { useState } from "react";
 import { Sheet } from "./Sheet";
 import { api, errorText, fmtTime, type BoardShot, type Job } from "./api";
@@ -63,7 +63,7 @@ export function TestShotWatch({ dir, shot, job, remaining, onApplyAll, onChangeL
       {!active && !ready && <p className="error-text" role="alert">{t("The test render did not finish")}{job?.error ? `: ${job.error}` : "."}{" "}{t("Nothing else was rendered.")}</p>}
       {ready && <p className="sub">{t("Is this the look you want for the whole video? Look at the colour, the skin, the light and the style.")}</p>}
       <div className="ts-actions">
-        {ready && remaining > 0 && <button className="btn primary" onClick={onApplyAll}>{t("Apply to all: render the other")}{" "}{remaining}{" "}{t("shot")}{remaining === 1 ? "" : "s"}…</button>}
+        {ready && remaining > 0 && <button className="btn primary" onClick={onApplyAll}>{t("Apply to all: render the other")}{" "}{remaining}{" "}{t("shot")}{remaining === 1 ? "" : pluralS}…</button>}
         {(ready || (!active && !ready)) && <button className="btn" onClick={onChangeLook}>{t("Change the look…")}</button>}
       </div>
       {ready && <p className="dim">{t("Applying to all shows the price first. Changing the look keeps this shot; it is only re-rendered if you ask.")}</p>}

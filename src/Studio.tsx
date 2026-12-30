@@ -1,4 +1,4 @@
-import { t as tr } from "./i18n";
+import { t as tr, pluralS } from "./i18n";
 import { FileMenu, FileSection } from "./FileMenu";
 import { SHORTCUTS, GROUPS, find as findShortcut, isTypingKey } from "./shortcuts";
 import { ChangedPictures } from "./ChangedPictures";
@@ -744,7 +744,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
               <div className="menu-h" role="presentation">{tr("Make the film")}</div>
               <button role="menuitem" onClick={() => setAutopilot(true)}><b>{tr("Autopilot…")}</b><span>{tr("Song to finished video, stopping only for your decisions.")}</span></button>
               {board && <button role="menuitem" onClick={() => setSelecting(true)}><b>{tr("Select & review…")}</b><span>{tr("Choose shots, approve their keyframes, then pay for video only where the still is right.")}</span></button>}
-              {Object.keys(pendingKf).length > 0 && <button role="menuitem" onClick={() => setApprovingKf(true)}><b>{tr("Approve")}{" "}{Object.keys(pendingKf).length}{" "}{tr("keyframe")}{Object.keys(pendingKf).length === 1 ? "" : "s"}…</b><span>{tr("The newest keyframe for every shot that has none approved.")}</span></button>}
+              {Object.keys(pendingKf).length > 0 && <button role="menuitem" onClick={() => setApprovingKf(true)}><b>{tr("Approve")}{" "}{Object.keys(pendingKf).length}{" "}{tr("keyframe")}{Object.keys(pendingKf).length === 1 ? "" : pluralS}…</b><span>{tr("The newest keyframe for every shot that has none approved.")}</span></button>}
               {(keys.fal || keys.kie) && toRender.length > 1 && board && <button role="menuitem" onClick={() => setTesting(true)}><b>{tr("Test one shot first…")}</b><span>{tr("Render a single shot to see the look before paying for the rest.")}</span></button>}
               {(keys.fal || keys.kie) && toRender.length > 0 && <button role="menuitem" onClick={() => setConfirmAll(true)}><b>{tr("Render")}{" "}{toRender.length === shots.length ? tr("all") : toRender.length}{" "}{tr("shots…")}</b><span>{tr("Shows the price first.")}</span></button>}
               <button role="menuitem" disabled={!!job} onClick={directVideo}><b>{project.directed ? tr("Direct again…") : tr("Direct My Video…")}</b>

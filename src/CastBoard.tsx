@@ -1,4 +1,4 @@
-import { t } from "./i18n";
+import { t, pluralS } from "./i18n";
 import { useEffect, useState } from "react";
 import { Sheet } from "./Sheet";
 import { api, errorText, type CastBoard } from "./api";
@@ -27,7 +27,7 @@ export function CastBoardSheet({ dir, onClose, onSelectShot }: { dir: string; on
         <p className="sub">{t("Who wears what, scene by scene, read from the shots' wardrobe notes.")}{" "}<b>{t("Drifts")}</b>{" "}{t("means two shots of one scene dress the same person very differently;")}{" "}<b>{t("changes")}</b>{" "}{t("means different from the last scene they were in (fine if it is a costume change). It reads words only, so it can miss what the words do not say.")}</p>
         {!b && !error && <p className="dim">{t("Reading the wardrobe notes…")}</p>}
         {b && !b.people.length && <p className="dim">{t("No people are named in the shots yet.")}</p>}
-        {b && b.people.length > 0 && <p className="dim">{b.summary.people}{" "}{t("people ·")}{" "}{b.summary.drift}{" "}{t("drift")}{b.summary.drift === 1 ? "" : "s"}{" "}{t("within a scene ·")}{" "}{b.summary.changes}{" "}{t("change")}{b.summary.changes === 1 ? "" : "s"}{" "}{t("between scenes.")}</p>}
+        {b && b.people.length > 0 && <p className="dim">{b.summary.people}{" "}{t("people ·")}{" "}{b.summary.drift}{" "}{t("drift")}{b.summary.drift === 1 ? "" : pluralS}{" "}{t("within a scene ·")}{" "}{b.summary.changes}{" "}{t("change")}{b.summary.changes === 1 ? "" : pluralS}{" "}{t("between scenes.")}</p>}
         {b && b.people.length > 0 && (
           <div className="cb-wrap"><table className="cb">
             <thead><tr><th scope="col">{t("Person")}</th>{b.scenes.map((s) => <th key={s.number} scope="col" title={s.heading}>{s.number}</th>)}</tr></thead>

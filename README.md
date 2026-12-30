@@ -10,7 +10,7 @@ Windows 10/11 (64-bit): run `PULSEFRAME_<version>_x64-setup.exe`. On first launc
 
 ## Documentation
 
-**Language.** The screens are available in English, Korean (한국어) and Simplified Chinese (简体中文): press the globe at the top of the Home screen.
+**Language.** The screens are available in English, Korean (한국어), Simplified Chinese (简体中文), Spanish (Español) and Japanese (日本語): press the globe at the top of the Home screen.
 
 The user guide is built into the app: **Documentation** on the Home screen, in Settings, or press `F1`. The same guide is at [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md). Importing packages from PULSEFRAME Producer is described in [docs/PRODUCER_IMPORT.md](docs/PRODUCER_IMPORT.md), and the instructions for making one are in [docs/PRODUCER_PLUGIN_INSTRUCTIONS.md](docs/PRODUCER_PLUGIN_INSTRUCTIONS.md).
 
