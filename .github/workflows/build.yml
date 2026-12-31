@@ -187,7 +187,7 @@ jobs:
       matrix:
         include:
           - { label: "Windows x64", os: windows-latest, args: "" }
-          - { label: "macOS Apple Silicon", os: macos-latest, args: "--target aarch64-apple-darwin" }
+          - { label: "macOS Apple Silicon", os: macos-15-intel, args: "--target aarch64-apple-darwin" }
           - { label: "macOS Intel", os: macos-latest, args: "--target x86_64-apple-darwin" }
     runs-on: ${{ matrix.os }}
     env:
@@ -223,7 +223,7 @@ jobs:
             echo "UPDATER_ARGS=--config src-tauri/tauri.updater.conf.json" >> "$GITHUB_ENV"
           fi
       - name: Apple code signing (only on macOS, only when the certificate imports cleanly; otherwise build unsigned)
-        if: matrix.os == 'macos-latest'
+        if: startsWith(matrix.os, 'macos')
         shell: bash
         env:
           APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
