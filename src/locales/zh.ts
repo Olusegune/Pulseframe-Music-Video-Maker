@@ -5982,5 +5982,10 @@ const words: Record<string, string> = {
   "Lip-sync the same take with fal. You see the price first.": "用 fal 为同一镜次对口型。会先显示价格。",
   "Lip-sync with fal instead": "改用 fal 对口型",
   "{model} · the same take, with the isolated vocal under this shot": "{model} · 同一镜次，使用此镜头对应的分离人声",
+  "Light mode": "轻量模式",
+  "Calmer screens for laptops and older computers. Automatic turns it on when the computer has little memory or few processor cores.": "适合笔记本和较旧电脑的简洁界面。“自动”会在电脑内存较小或处理器核心较少时开启。",
+  "Light mode is on.": "轻量模式已开启。",
+  "Light mode is off.": "轻量模式已关闭。",
+  "Automatic": "自动",
 };
 export default words;

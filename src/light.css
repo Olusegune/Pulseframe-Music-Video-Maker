@@ -1,0 +1,2 @@
+/* Light mode (lightmode.ts): drop the costly effects. Progress spinners keep moving, so work never looks frozen. */
+[data-light="on"] *, [data-light="on"] *::before, [data-light="on"] *::after { backdrop-filter: none !important; transition: none !important; }

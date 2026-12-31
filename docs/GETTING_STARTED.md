@@ -1430,6 +1430,10 @@ New pictures never replace your keyframes by themselves. They wait beside the ol
 
 PULSEFRAME has no account, no server of its own and no usage tracking. Material goes only to the services you set up, when you use them; the full list is in `docs/PRIVACY.md`. To report a problem, open an issue at github.com/Olusegune/Pulseframe-Music-Video-Maker/issues. It is public, so leave out keys and private material.
 
+## Light mode
+
+In **Settings → This computer → Light mode**, PULSEFRAME can drop blur and movement so it runs more smoothly on laptops and older computers. **Automatic** (the default) turns it on when the computer has less than 12 GB of memory or four or fewer processor threads. Progress spinners keep moving. It changes only how the screens look, not your video.
+
 ## Updates
 
 **Settings → Updates → Check for updates** tells you whether a newer version exists and links to its download page. **Install** downloads the new version, closes the app, installs it and opens it again; nothing is installed until you press it, and a file that was not signed by PULSEFRAME's update key is refused. It will not start while renders are running. A copy without that key, and the portable zip, use the download page instead. **Check once a day** is on unless you switch it off (a check tells GitHub that this computer asked, and nothing else). Copies older than 1.146.0 cannot update themselves: install 1.146.0 by hand once. Updating keeps your projects and keys. When it is on and a newer version exists, a small amber **Update …** button appears on Home.
