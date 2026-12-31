@@ -1434,6 +1434,13 @@ PULSEFRAME has no account, no server of its own and no usage tracking. Material 
 
 In **Settings → This computer → Light mode**, PULSEFRAME can drop blur and movement so it runs more smoothly on laptops and older computers. **Automatic** (the default) turns it on when the computer has less than 12 GB of memory or four or fewer processor threads. Progress spinners keep moving. It changes only how the screens look, not your video.
 
+When Light mode is on, PULSEFRAME also:
+
+- makes small preview copies of big clips when you open a project, so playback and scrubbing are smoother (the finished film never uses them);
+- uses a smaller, quicker speech model when it listens to your song, so the word timing can be a little less exact.
+
+**Faster export** (same place) uses the computer's video chip (NVIDIA, Intel, AMD or Apple) for the main picture. It is much quicker and the file is somewhat larger. **Automatic** turns it on with Light mode; if the chip does not work, the processor is used as before.
+
 ## Updates
 
 **Settings → Updates → Check for updates** tells you whether a newer version exists and links to its download page. **Install** downloads the new version, closes the app, installs it and opens it again; nothing is installed until you press it, and a file that was not signed by PULSEFRAME's update key is refused. It will not start while renders are running. A copy without that key, and the portable zip, use the download page instead. **Check once a day** is on unless you switch it off (a check tells GitHub that this computer asked, and nothing else). Copies older than 1.146.0 cannot update themselves: install 1.146.0 by hand once. Updating keeps your projects and keys. When it is on and a newer version exists, a small amber **Update …** button appears on Home.

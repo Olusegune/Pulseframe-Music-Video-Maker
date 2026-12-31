@@ -882,6 +882,12 @@ def _auto_fit(shot: dict, project: dict | None, d: str | None = None):
     return auto_fit(shot, project, d)
 
 
+def _proxy_of(d: str, take: dict | None) -> str | None:
+    """The small preview copy of this take, when one has been made (proxies.py). The export never uses it."""
+    from . import proxies
+    return proxies.existing(d, take["output"]) if take and take.get("output") and os.path.isdir(proxies.folder(d)) else None
+
+
 def shot_state(d: str) -> dict:
     return _read(os.path.join(d, "shots.json"), {})
 
@@ -1168,7 +1174,7 @@ def storyboard(d: str) -> dict:
                 "id": sid, "scene": sc.get("number"), "heading": sc.get("heading"), "start": sh["start"], "end": sh["end"],
                 "framing": sh.get("framing"), "beat": " ".join(sh.get("beats") or [])[:220], "performers": sh.get("performers") or [],
                 "status": _status(st, takes, images), "locked": bool(st.get("locked")), "approved": st.get("approved"), "end_mode": st.get("end_mode", "none"),
-                "thumb_src": thumb, "thumb_source": source, "preview": chosen["output"] if chosen else None,
+                "thumb_src": thumb, "thumb_source": source, "preview": chosen["output"] if chosen else None, "preview_proxy": _proxy_of(d, chosen),
                 "keyframe": kf_rel, "keyframe_check": kf_check, "keyframe_model": (kf_job or {}).get("model"), "versions": versions, "transition": st.get("transition", "cut"), "transition_s": st.get("transition_s"),
                 "fit": _clean_fit(st.get("fit")) or _auto_fit(sh, p, d), "take_seconds": _take_seconds(d, chosen),
                 "preview_kind": (chosen.get("media_kind") or "video") if chosen else None,

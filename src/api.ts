@@ -1,4 +1,5 @@
 import { invoke, convertFileSrc } from "@tauri-apps/api/core";
+import { hwExportOn } from "./lightmode";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
 export type Section = { start: number; end: number; label: string; group: string; energy: number; mood: string };
@@ -237,7 +238,7 @@ export type Version = { id: string; n: number; state: string; provider: string; 
 export type BoardShot = { earlier?: string[]; id: string; scene: number; heading?: string; start: number; end: number; framing?: string; beat: string;
   performers: string[]; status: ShotStatus; locked: boolean; approved: string | null; end_mode?: "none" | "own" | "next"; thumb_src: string | null;
   thumb_source: "render" | "keyframe" | "storyboard" | "placeholder"; preview: string | null; keyframe: string | null;
-  transition?: string; transition_s?: number | null; fit?: FitChoice | null; take_seconds?: number | null; preview_drift?: { amp: number; period: number } | null; preview_kind?: "image" | "video" | null; preview_motion?: string | null; keyframe_check?: "fail" | "look" | "pass" | null; keyframe_model?: string | null;
+  transition?: string; transition_s?: number | null; fit?: FitChoice | null; take_seconds?: number | null; preview_drift?: { amp: number; period: number } | null; preview_kind?: "image" | "video" | null; preview_motion?: string | null; preview_proxy?: string | null; keyframe_check?: "fail" | "look" | "pass" | null; keyframe_model?: string | null;
   versions: Version[]; references: { id: string; kind: RefKind; name: string; from: string }[] };
 export type Board = { plan: string; shots: BoardShot[]; library: Library };
 
@@ -544,7 +545,7 @@ export const api = {
     listen<{ dir: string; error: string | null }>("render-idle", (e) => fn(e.payload)),
   exportProject: (dir: string, preset: string, opts: { size?: string; force?: boolean; folder?: string | null; name?: string; phone?: boolean; quality?: string | null; audio?: string | null; fit?: string; focus?: number; clean?: boolean } = {}) =>
     invoke<ExportResult>("export_project", { dir, preset, window: null, size: opts.size ?? null, force: opts.force ?? false, folder: opts.folder ?? null, name: opts.name?.trim() || null, phone: opts.phone ?? false,
-      quality: opts.quality ?? null, audio: opts.audio ?? null, fit: opts.fit ?? null, focus: opts.focus ?? null, clean: opts.clean ?? false }),
+      quality: opts.quality ?? null, audio: opts.audio ?? null, fit: opts.fit ?? null, focus: opts.focus ?? null, clean: opts.clean ?? false, hardware: hwExportOn() }),
   /** `spendToken` (from `confirmSpend`) is needed to apply an agent's request to render; the shell checks it against the request's own shots and provider. */
   agent: <T = unknown>(dir: string, action: "proposals" | "apply" | "reject", id?: string, spendToken?: string | null) => invoke<T>("agent", { dir, action, id: id ?? null, spendToken: spendToken ?? null }),
   moves: <T = unknown>(dir: string | null, action: "traditions" | "search" | "add" | "remove" | "plan" | "sheet" | "add_ref" | "remove_ref" | "clear_unfit", data: Record<string, unknown> = {}) => invoke<T>("moves", { dir, action, data }),
@@ -592,9 +593,10 @@ export const api = {
   directorsReview: <T = DirectorsReview>(dir: string, action: "review" | "propose", data: Record<string, unknown> = {}) => invoke<T>("directors_review", { dir, action, data }),
   castBoard: (dir: string) => invoke<CastBoard>("cast_board", { dir }),
   soundLanes: (dir: string) => invoke<SoundLanes>("sound_lanes", { dir }),
+  proxies: (dir: string, action: "status" | "build" | "clear") => invoke<{ made?: number }>("proxies", { dir, action, data: {} }),
   guardian: (dir: string) => invoke<GuardCheck>("guardian", { dir, action: "check" }),
   fit: <T = unknown>(dir: string, action: "list" | "set" | "clear" | "suggest" | "nudge" | "measure", data: Record<string, unknown> = {}) => invoke<T>("fit", { dir, action, data }),
-  exportPreview: (dir: string, start: number, end: number) => invoke<ExportResult>("export_project", { dir, preset: "preview", window: [start, end], size: null, force: false, folder: null, name: null }),
+  exportPreview: (dir: string, start: number, end: number) => invoke<ExportResult>("export_project", { dir, preset: "preview", window: [start, end], size: null, force: false, folder: null, name: null, hardware: hwExportOn() }),
   onEngine: (fn: (e: EngineEvent) => void): Promise<UnlistenFn> => listen<EngineEvent>("engine-progress", (e) => fn(e.payload)),
   mediaUrl: (path: string) => ((typeof window !== "undefined" && (window as unknown as { __PF_MOCK__?: boolean }).__PF_MOCK__) ? path : convertFileSrc(path)),
 };
