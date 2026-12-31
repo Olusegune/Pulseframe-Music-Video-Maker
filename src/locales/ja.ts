@@ -5987,5 +5987,7 @@ const words: Record<string, string> = {
   "Light mode is on.": "ライトモードはオンです。",
   "Light mode is off.": "ライトモードはオフです。",
   "Automatic": "自動",
+  "Faster export": "高速書き出し",
+  "Faster export uses this computer's video chip. The file is a little larger. Automatic turns it on with Light mode.": "高速書き出しはこのパソコンのビデオチップを使います。ファイルは少し大きくなります。自動はライトモードと一緒にオンになります。",
 };
 export default words;

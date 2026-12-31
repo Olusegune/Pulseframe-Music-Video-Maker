@@ -104,7 +104,7 @@ def transcribe(d: str) -> dict:
     _enable_cuda_dlls()
     from faster_whisper import WhisperModel
     try:
-        model = WhisperModel("large-v3", device="cuda", compute_type="float16")
+        model = WhisperModel("small" if os.environ.get("PF_LIGHT") == "1" else "large-v3", device="cuda", compute_type="int8_float16" if os.environ.get("PF_LIGHT") == "1" else "float16")
     except Exception:
         model = WhisperModel("small", device="cpu", compute_type="int8")
     segments, _ = model.transcribe(vocals, vad_filter=True, condition_on_previous_text=False)

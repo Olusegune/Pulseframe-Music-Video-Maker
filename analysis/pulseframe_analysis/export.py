@@ -364,6 +364,9 @@ def build(d: str, preset_key: str, window: tuple[float, float] | None = None, si
     vf_fill = f"fps={FPS}," + deliver.reframe_filter(w, h, fit, focus) + ",format=yuv420p"
     # every part is labelled the same way (HD colour, studio range): parts labelled differently made players and ffmpeg re-set themselves where one met the next
     enc = ["-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv", "-an"]
+    from . import hwenc
+    chip = hwenc.pick(ffmpeg(), w, h)     # the video chip, only when the person asked and it really works
+    enc = hwenc.video_args(chip, enc)
     parts, rendered = [], 0
     verify_items: list[dict] = []                         # where each shot sits on the film and which part of its take it should show: the finished film is checked against this
     planned_black: list[tuple[float, float]] = []
@@ -400,7 +403,7 @@ def build(d: str, preset_key: str, window: tuple[float, float] | None = None, si
             from . import beatcuts
             at_s = (base + sum(s[3] for s in segments[:i])) / FPS
             punch = beatcuts.punch_filter(beatcuts.punch_frames(d, at_s, frames, edit["punch"]["every"]), w, h, edit["punch"]["zoom"])
-        key = _sha1(json.dumps([ENCODING, vf_fill, grade, edit, kind, sh and sh["id"], src, src and os.path.getmtime(src), frames, w, h, tin, tout, tin_s, tout_s, motion, own_clip, drift, tplan, parts[-1] if tin not in ("cut", "black", "white") and parts else None,
+        key = _sha1(json.dumps([ENCODING, *([chip] if chip else []), vf_fill, grade, edit, kind, sh and sh["id"], src, src and os.path.getmtime(src), frames, w, h, tin, tout, tin_s, tout_s, motion, own_clip, drift, tplan, parts[-1] if tin not in ("cut", "black", "white") and parts else None,
                                        sh and (sh.get("visual_prompt") or sh.get("beats")), *([punch] if punch else [])], default=str).encode()).hexdigest()[:12]
         out = os.path.join(work, f"{i:04d}_{key}.mp4")
         if not os.path.exists(out):
@@ -663,7 +666,15 @@ def main(argv: list[str]) -> int:
             prof = deliver.platform(a.platform, preset_for((_read(os.path.join(a.project, "project.json"), {}) or {}).get("aspect_ratio")))
             quality = quality or prof["quality"]
             preset = prof["preset"] if "--preset" not in argv else preset
-        result = build(a.project, "preview" if win and preset == "youtube" else preset, win, parse_size(a.size) if a.size else None, a.force, folder=a.folder, name=a.name, fit=a.fit, focus=a.focus, clean=a.clean)
+        try:
+            result = build(a.project, "preview" if win and preset == "youtube" else preset, win, parse_size(a.size) if a.size else None, a.force, folder=a.folder, name=a.name, fit=a.fit, focus=a.focus, clean=a.clean)
+        except RuntimeError:
+            from . import hwenc
+            if not hwenc.wanted():
+                raise
+            os.environ["PF_HW_ENCODE"] = "0"       # a chip that fails part-way: make the whole film again on the processor, never a mix of the two
+            emit(event="progress", stage="the video chip stopped, using the processor", progress=0.01)
+            result = build(a.project, "preview" if win and preset == "youtube" else preset, win, parse_size(a.size) if a.size else None, a.force, folder=a.folder, name=a.name, fit=a.fit, focus=a.focus, clean=a.clean)
         if quality and not win:
             emit(event="progress", stage="making the delivery file", progress=0.99)
             try:

@@ -298,6 +298,7 @@ fn run_engine_result(app: &AppHandle, job: &str, args: &[String], envs: &[(&str,
         .current_dir(engine_dir())
         .env("PYTHONPATH", engine_dir())
         .env("PYTHONIOENCODING", "utf-8")
+        .env("PF_LIGHT", if LIGHT.load(std::sync::atomic::Ordering::Relaxed) { "1" } else { "0" })
         .env("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
@@ -2208,6 +2209,17 @@ async fn fit(app: AppHandle, dir: String, action: String, data: Value) -> Result
     tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "fit", &args, &[])).await.map_err(err)?
 }
 
+/// Preview copies of big clips (pulseframe_analysis.proxies): status | build | clear. Free and local: the player uses them; the export never reads them and takes are never changed.
+#[tauri::command]
+async fn proxies(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
+    if !["status", "build", "clear"].contains(&action.as_str()) {
+        return Err("Unknown action.".into());
+    }
+    let d = project_dir(&dir)?.to_string_lossy().to_string();
+    let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.proxies".into(), action, d, "--data".into(), data.to_string()];
+    tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "proxies", &args, &[])).await.map_err(err)?
+}
+
 /// The Export Guardian (pulseframe_analysis.guardian): check what the film would lose or hold before it is made. Free and local; nothing is written.
 #[tauri::command]
 async fn guardian(app: AppHandle, dir: String, action: String) -> Result<Value, String> {
@@ -3346,11 +3358,16 @@ async fn undo_command(app: AppHandle, dir: String, id: String) -> Result<Value, 
 
 // ---------- export ----------
 
+/// Asks the engine to export with the video chip; it still checks that the chip works.
+fn hardware_env(on: Option<bool>) -> Vec<(&'static str, String)> {
+    if on == Some(true) { vec![("PF_HW_ENCODE", "1".to_string())] } else { Vec::new() }
+}
+
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]   // the command's arguments are the frontend's call signature
 async fn export_project(app: AppHandle, dir: String, preset: String, window: Option<Vec<f64>>, size: Option<String>, force: Option<bool>,
                         folder: Option<String>, name: Option<String>, phone: Option<bool>,
-                        quality: Option<String>, audio: Option<String>, fit: Option<String>, focus: Option<f64>, clean: Option<bool>) -> Result<Value, String> {
+                        quality: Option<String>, audio: Option<String>, fit: Option<String>, focus: Option<f64>, clean: Option<bool>, hardware: Option<bool>) -> Result<Value, String> {
     let dir = project_dir(&dir)?.to_string_lossy().to_string();
     let delivery = delivery_args(quality.as_deref(), audio.as_deref(), fit.as_deref(), focus)?;
     if let Some(sz) = &size {      // width x height, digits only: the engine checks the range
@@ -3380,7 +3397,7 @@ async fn export_project(app: AppHandle, dir: String, preset: String, window: Opt
             args.push("--window".into());
             args.push(format!("{},{}", w[0], w[1]));
         }
-        run_engine_result(&app, "export", &args, &[])
+        run_engine_result(&app, "export", &args, &hardware_env(hardware))
     }).await.map_err(err)?
 }
 
@@ -3540,7 +3557,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            machine_info,
+            machine_info, set_light_mode, proxies,
             key_status, set_key, delete_key, splash_close, boot_step, splash_state, read_text, list_projects, create_project, load_project,
             analyze_project, direct_project, ensure_renderer, render_catalog, model_manifest, render_preview,
             queue_render, confirm_spend, spend_plan, resolve_job, export_project, list_styles, set_look, app_ready, render_estimate,
@@ -3560,6 +3577,14 @@ fn load_project_data(d: &Path) -> Option<Value> {
         "production": read_json(&d.join("production.json")),
         "song_path": d.join("song.wav").to_string_lossy(),
     }))
+}
+
+/// Whether the screens are in Light mode; engine jobs are then given lighter settings.
+static LIGHT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+#[tauri::command]
+fn set_light_mode(on: bool) {
+    LIGHT.store(on, std::sync::atomic::Ordering::Relaxed);
 }
 
 /// What this computer has, so the screens can suggest Light mode. Nothing leaves the computer.

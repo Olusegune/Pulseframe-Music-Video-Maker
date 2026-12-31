@@ -5987,5 +5987,7 @@ const words: Record<string, string> = {
   "Light mode is on.": "轻量模式已开启。",
   "Light mode is off.": "轻量模式已关闭。",
   "Automatic": "自动",
+  "Faster export": "快速导出",
+  "Faster export uses this computer's video chip. The file is a little larger. Automatic turns it on with Light mode.": "快速导出使用电脑的视频芯片，文件会稍大一些。“自动”会随轻量模式一起开启。",
 };
 export default words;
