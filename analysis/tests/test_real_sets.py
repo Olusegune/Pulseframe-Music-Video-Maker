@@ -177,3 +177,15 @@ def test_a_wall_is_drawn_in_the_colour_that_was_chosen(d):
     v = worldlock.render(d, s["id"], {"camera": s["cameras"][0]["id"]})
     got = Image.open(os.path.join(d, v["file"])).convert("RGB").getpixel((480, 200))
     assert all(abs(g - w) <= 25 for g, w in zip(got, (0xa9, 0x8a, 0x68))), got
+
+
+def test_two_renderers_fetching_the_same_picture_do_not_collide(tmp_path, monkeypatch):
+    out, a, b = (str(tmp_path / n) for n in ("x.png", "x.png.1.part", "x.png.2.part"))
+    for f in (a, b):
+        open(f, "wb").write(b"picture")
+    render._land(a, out)
+    monkeypatch.setattr(render.os, "replace", lambda *x: (_ for _ in ()).throw(PermissionError("open elsewhere")))
+    render._land(b, out)
+    assert sorted(os.listdir(tmp_path)) == ["x.png"]
+    with pytest.raises(OSError):
+        render._land(a, str(tmp_path / "missing.png"))
