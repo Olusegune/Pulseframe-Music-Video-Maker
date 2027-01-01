@@ -6,6 +6,7 @@
 - **Faster export** uses the computer's video chip (Settings, under Light mode; Automatic follows Light mode). Much quicker, a somewhat larger file; the processor is used if the chip does not work.
 - In Light mode, big clips get small preview copies for playback. The finished film never uses them.
 - In Light mode, word timing uses a smaller, quicker speech model.
+- Updated a building-block package with a known issue (it is used on Linux only, not in the Windows or Mac app).
 
 ## 1.146.0: updates from inside the app
 
