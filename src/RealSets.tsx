@@ -9,6 +9,9 @@ import "./sets.css";
 const CAMERA: [keyof RealCamera & string, string, number][] = [["x", "Across (m)", 0.1], ["z", "Depth (m)", 0.1], ["y", "Height (m)", 0.1], ["yaw", "Turn (°)", 5], ["pitch", "Tilt (°)", 5], ["fov", "How wide it sees (°)", 5]];
 const THING: [keyof RealModel & string, string, number][] = [["x", "Across (m)", 0.1], ["z", "Depth (m)", 0.1], ["y", "Off the floor (m)", 0.1], ["yaw", "Turn (°)", 15]];
 
+/** As shown: whole degrees, centimetres (a lens width comes back as 70.01). */
+const tidy = (v: unknown, step: number) => (step >= 5 ? Math.round(Number(v)) : Math.round(Number(v) * 100) / 100);
+
 /** A number that is saved when you leave it or press Enter, so a half-typed one is never sent. */
 function Num({ label, value, step, disabled, onSave }: { label: string; value: number; step: number; disabled: boolean; onSave: (v: number) => void }) {
   const [text, setText] = useState(String(value));
@@ -86,14 +89,14 @@ export function RealSets({ dir, shots, onClose }: { dir: string; shots: string[]
               })}>{tr("Add a camera")}</button>}</div>
             {view ? <img className="rs-view" src={api.mediaUrl(`${dir}/${view.file}`)} alt={tr("The view from the camera")} /> : <div className="rs-view rs-none dim">{tr("Drawing…")}</div>}
             {view?.warnings.map((w) => <p key={w} className="rs-warn" role="status">{tr(w)}</p>)}
-            {camera && <div className="box-fields" role="group" aria-label={tr("Move the camera")}>{CAMERA.map(([k, l, step]) => <Num key={`${cam}-${k}`} label={tr(l)} value={Number(camera[k])} step={step} disabled={locked} onSave={(v) => void change("camera_set", { id: cam, [k]: v })} />)}</div>}
+            {camera && <div className="box-fields" role="group" aria-label={tr("Move the camera")}>{CAMERA.map(([k, l, step]) => <Num key={`${cam}-${k}`} label={tr(l)} value={tidy(camera[k], step)} step={step} disabled={locked} onSave={(v) => void change("camera_set", { id: cam, [k]: v })} />)}</div>}
             <p className="dim">{tr("For a low shot, lower the height. Across is measured from the middle of the room, depth from the front wall.")}</p>
           </section>
           <section aria-label={tr("Things in the room")}>
             <label className="dim">{tr("Things in the room")}<select className="text-input" value={thing} onChange={(e) => { const m = things.find((x) => x.id === e.target.value); setThing(e.target.value); if (m) setMove({ shot: "", x: m.x, z: m.z, y: m.y, state: "" }); }}>
               <option value="">{tr("Choose a thing to move…")}</option>{things.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></label>
             {picked && <>
-              <div className="box-fields" role="group" aria-label={tr("Move {name}", { name: picked.name })}>{THING.map(([k, l, step]) => <Num key={`${thing}-${k}`} label={tr(l)} value={Number(picked[k])} step={step} disabled={locked} onSave={(v) => void change("model_set", { id: thing, [k]: v })} />)}</div>
+              <div className="box-fields" role="group" aria-label={tr("Move {name}", { name: picked.name })}>{THING.map(([k, l, step]) => <Num key={`${thing}-${k}`} label={tr(l)} value={tidy(picked[k], step)} step={step} disabled={locked} onSave={(v) => void change("model_set", { id: thing, [k]: v })} />)}</div>
               <details><summary>{tr("It moves during the story")}</summary>
                 <div className="box-fields" role="group" aria-label={tr("It moves during the story")}>
                   <label className="dim">{tr("After shot")}<select className="text-input" aria-label={tr("After shot")} value={move.shot} onChange={(e) => setMove({ ...move, shot: e.target.value })}><option value="">{tr("Choose…")}</option>{shots.map((s) => <option key={s} value={s}>{s}</option>)}</select></label>

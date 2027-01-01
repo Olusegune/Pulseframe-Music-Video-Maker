@@ -314,6 +314,8 @@ export type PrevisCompare = { shot: string; version: number; rough: string; seco
 export type PrevisStatus = { shot: string; current: number | null; versions: PrevisVersion[]; olderTakes: number; items: PrevisItem[]; route?: PrevisRoute };
 
 export type Balance = { provider: string; amount: number | null; unit: "usd" | "credits" | null; known: boolean; usd?: number };
+/** Saving a camera, a thing or a move answers with the set under the `id` of what was saved: put the set's own id back, or the next action asks for a set that does not exist. */
+export const keepSetId = <T,>(r: T, set: unknown): T => (r && typeof r === "object" && "cameras" in r && typeof set === "string" ? { ...r, id: set } : r);
 export type BudgetStatus = { balances: Record<string, Balance>;
   spent: { fal_usd: number; kie_credits: number; kie_usd: number; total_usd: number; renders: number; openai_images: number } | null;
   fits: Record<string, { fits: boolean | null; short?: number; reason?: string }> };
@@ -471,7 +473,7 @@ export const api = {
   providers: <T = ProviderStatus | ProviderStatus["comfyui"]>(action: "status" | "comfy_config" | "comfy_add" | "comfy_remove" | "seedream" | "seedream_auto", data: Record<string, unknown> = {}) =>
     invoke<T>("providers", { action, data }),
   /** 3D sets (setkit/worldlock.py): rooms with positions and cameras, drawn on this computer. Free; nothing is sent or generated. */
-  realSets: <T = RealSet>(action: "list" | "get" | "box_room" | "camera_set" | "camera_remove" | "model_set" | "model_remove" | "event_set" | "event_remove" | "render" | "undo" | "redo" | "set_remove", dir: string, data: Record<string, unknown> = {}) => invoke<T>("real_sets", { dir, action, data }),
+  realSets: <T = RealSet>(action: "list" | "get" | "box_room" | "camera_set" | "camera_remove" | "model_set" | "model_remove" | "event_set" | "event_remove" | "render" | "undo" | "redo" | "set_remove", dir: string, data: Record<string, unknown> = {}) => invoke<T>("real_sets", { dir, action, data }).then((r) => keepSetId(r, data.set)),
   /** What a 3D set gives one shot (setkit/setview.py). Free and local. */
   setView: (dir: string, action: "status" | "use" | "camera" | "picture", data: Record<string, unknown>) => invoke<SetViewStatus>("set_view", { dir, action, data }),
   library: <T = unknown>(dir: string, action: string, data: Record<string, unknown> = {}) => noteChange("library", action, invoke<T>("library", { dir, action, data })),

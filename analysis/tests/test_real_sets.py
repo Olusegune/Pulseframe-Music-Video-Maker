@@ -159,3 +159,10 @@ def test_a_damaged_set_is_never_written_over(d):
         worldlock.model_set(d, s["id"], {"id": "x", "x": 1})
     assert open(p, encoding="utf-8").read() == '{"schema": 1, "ass'
     assert library.load(d)
+
+
+def test_a_wall_is_drawn_in_the_colour_that_was_chosen(d):
+    s = boxroom.build(d, {"width": 6, "depth": 5, "wall_colour": "#a98a68"})
+    v = worldlock.render(d, s["id"], {"camera": s["cameras"][0]["id"]})
+    got = Image.open(os.path.join(d, v["file"])).convert("RGB").getpixel((480, 200))
+    assert all(abs(g - w) <= 25 for g, w in zip(got, (0xa9, 0x8a, 0x68))), got

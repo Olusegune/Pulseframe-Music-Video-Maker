@@ -18,7 +18,8 @@ const calls = (cmd: string, action: string) => invoke.mock.calls.filter(([c, a])
 let sets: { id: string; name: string }[];
 beforeEach(() => {
   sets = [{ id: "ws-1", name: "Living room" }];
-  invoke.mockImplementation(async (_cmd: string, a: Args) => a.action === "list" ? { sets } : a.action === "render" ? { file: `worldlock/ws-1/views/${String(a.data.camera)}.png`, warnings: [], uncovered: 0 } : SET);
+  invoke.mockImplementation(async (_cmd: string, a: Args) => a.action === "list" ? { sets } : a.action === "render" ? { file: `worldlock/ws-1/views/${String(a.data.camera)}.png`, warnings: [], uncovered: 0 }
+    : ["camera_set", "model_set", "event_set"].includes(a.action) ? { ...SET, version: 4, id: a.data.id ?? "new-thing" } : SET);      // as the engine does: `id` is what was saved
 });
 afterEach(() => { cleanup(); invoke.mockReset(); localStorage.clear(); });
 
@@ -39,6 +40,16 @@ describe("3D sets", () => {
     expect(calls("real_sets", "camera_set")).toEqual([]);
     fireEvent.blur(height);
     await waitFor(() => expect(calls("real_sets", "camera_set")).toEqual([{ set: "ws-1", id: "c1", y: 0.4 }]));
+  });
+
+  it("still works on the same set after something in it was saved", async () => {
+    render(<RealSets dir="/p" shots={[]} onClose={() => {}} />);
+    const height = await screen.findByLabelText("Height (m)");
+    fireEvent.change(height, { target: { value: "0.4" } }); fireEvent.blur(height);
+    await waitFor(() => expect(calls("real_sets", "render").length).toBeGreaterThan(1));
+    fireEvent.click(screen.getByText("Undo"));
+    await waitFor(() => expect(calls("real_sets", "undo")).toEqual([{ set: "ws-1" }]));
+    expect(calls("real_sets", "render").every((d) => d.set === "ws-1")).toBe(true);
   });
 
   it("offers furniture to move but not walls, and records a move in the story", async () => {
