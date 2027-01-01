@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.148.0: a master picture for a place
 
 - **A master picture for a place** (Assets, a place, **Details**, or the library): choose one picture of a place and it goes with every shot set there, in place of its other pictures, so the place keeps its look. It holds the look, not exact positions. When a model takes few pictures, it goes after each person's first picture and before everything else.
 - Safer with projects from other people: a take that points to a file outside the project folder is no longer opened for previews and thumbnails. The export already refused it.

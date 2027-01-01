@@ -1,18 +1,18 @@
 # Handover: continuing on another PC
 
-Updated 2027-01-01, after PULSEFRAME 1.147.0.
+Updated 2027-01-01, after PULSEFRAME 1.148.0.
 
 ## Where things stand
 | App | Latest release | Code to work from |
 |---|---|---|
-| PULSEFRAME | 1.147.0 (Light mode, faster export) | `main` |
-| FilmCrafter | 0.77.1 (set warnings, small fixes) | `main` |
+| PULSEFRAME | 1.148.0 (master picture for a place, safer shared projects) | `main` |
+| FilmCrafter | 0.77.2 (safer shared projects; set warnings came in 0.77.0) | `main` |
 | Greenroom | 0.22.0 (Light mode) | `feat/agent-studio-presets`, not `main` |
 
 - All three are published for Windows, and installed copies are offered the update. Each release page says whether its Mac files are there yet.
 - PULSEFRAME 1.146.0 updated itself to 1.147.0 on a real PC, the setup file installed, and the program inside the .msi opened.
 - FilmCrafter did the same twice: 0.76.0 to 0.77.0, then 0.77.0 to 0.77.1.
-- **Waiting for a yes:** PR 116, a master picture for a place (step 3a of the persistent sets plan). All checks passed here; no paid picture has been made with it.
+- **New in 1.148.0:** a master picture for a place (step 3a of the persistent sets plan). It keeps the look, not exact positions. No paid picture has been made with it.
 - `main` needs passing checks and refuses force pushes.
 
 ## Set up the new PC
@@ -44,7 +44,7 @@ To only try the app, install the setup .exe or unzip the portable build from the
 - No paid "Watch my film" run has been recorded as tested.
 
 ## What is left (in order)
-1. Decide on PR 116. If yes, one paid test: the same place in two shots, with and without the master picture (quote first).
+1. One paid test of the master picture: the same place in two shots, with and without it (quote first).
 2. Decide on step 3b, full sets in PULSEFRAME. It brings FilmCrafter's set screen over, and the choice to make first is whether the set code moves into one package both apps use. Without that, every fix is made twice.
 3. Back up the update keys (see below), or add them as GitHub secrets so GitHub can make signed files.
 4. Real "Watch my film" run (about 2 cents per minute of film; needs the Google key in Settings and the owner pressing "Send and watch").
