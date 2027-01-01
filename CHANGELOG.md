@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **A master picture for a place** (Assets, a place, **Details**, or the library): choose one picture of a place and it goes with every shot set there, in place of its other pictures, so the place keeps its look. It holds the look, not exact positions. When a model takes few pictures, it goes after each person's first picture and before everything else.
+
 ## 1.147.0: Light mode
 
 - **Light mode** (**Settings → This computer**) drops blur and movement so PULSEFRAME runs more smoothly on laptops and older computers. **Automatic** turns it on for computers with little memory or few processor threads.

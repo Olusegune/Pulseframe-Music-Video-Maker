@@ -283,6 +283,13 @@ const KIND_HINT: Record<RefKind, string> = {
 const KINDS = Object.keys(KIND_LABEL) as RefKind[];
 export const ROLE_LABEL: [string, string][] = [["", tr("Everything about it")], ["identity", "Identity"], ["face", tr("Face only")], ["figure", tr("Full length (build and clothes)")], ["body", tr("Body and proportions only")],
   ["wardrobe", tr("Clothes only")], ["location", "Location"], ["expression", tr("Expression only")], ["pose", tr("Pose only")], ["composition", tr("Framing only")], ["board", tr("Reference board (many views)")]];
+/** The choices for one reference: only a place can have a master picture, which is then the only one sent for it. */
+export const rolesFor = (it: { kind: string; sheet?: boolean }): [string, string][] =>
+  it.kind === "set" && !it.sheet ? [ROLE_LABEL[0], ["master", tr("Master picture of this place")], ...ROLE_LABEL.slice(1)] : ROLE_LABEL;
+export const MasterNote = ({ it }: { it: { kind: string; roles?: Record<string, string> } }) => it.kind !== "set" ? null :
+  <p className="dim">{Object.values(it.roles ?? {}).includes("master")
+    ? tr("The master picture goes with every shot set here, and the other pictures of this place are not sent. It holds the look of the place, not exact positions.")
+    : tr("Choose one picture as the master to keep this place looking the same in every shot.")}</p>;
 export const isPicture = (f: string) => /\.(png|jpe?g|webp|gif|bmp|tiff?|avif|jfif|svg)$/i.test(f);
 export const MEDIA_EXT = ["png", "jpg", "jpeg", "webp", "mp4", "mov", "webm", "m4v", "mp3", "wav", "m4a"];
 
@@ -408,7 +415,8 @@ export function LibrarySheet({ dir, scenes, onClose, onChanged, autoMake }: {
                       {it.files.filter(isPicture).map((f) => <label key={f} className="lib-scope"><span className="num">{f.split("/").pop()}</span>
                         <select className="text-input" value={it.roles?.[f] ?? ""} aria-label={tr("What {n} is for", { n: f.split("/").pop() })}
                                 onChange={(e) => call("set_role", { id: it.id, file: f, role: e.target.value })}>
-                          {ROLE_LABEL.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>)}
+                          {rolesFor(it).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>)}
+                      <MasterNote it={it} />
                       <p className="dim">{tr("Sent to the model as an instruction. Most models follow it, but it cannot be forced.")}</p>
                     </Fold>}
                     {!!lib.behind?.[it.id]?.length && <button className="link" onClick={() => setReview(it.id)}>

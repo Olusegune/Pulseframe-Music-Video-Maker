@@ -51,6 +51,19 @@ describe("the asset studio", () => {
     await waitFor(() => expect(calls("upsert")[0]?.args?.data).toMatchObject({ kind: "character", name: "Rooftop", files: [] }));
   });
 
+  it("offers a master picture for a place, and only for a place", async () => {
+    fake.on("library", (x) => (x?.action === "storyboard" ? { shots: [] } : x?.action === "thumbs" ? {} : {
+      ...lib, items: [...lib.items, { id: "s1", kind: "set", name: "Rooftop", files: ["wide.png", "other.png"], roles: {} }] }));
+    studio();
+    await userEvent.click(await screen.findByRole("tab", { name: "Details" }));
+    expect(screen.queryByRole("option", { name: "Master picture of this place" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Rooftop" }));
+    await userEvent.click(await screen.findByRole("tab", { name: "Details" }));
+    expect(screen.getByText(/Choose one picture as the master/)).toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "What picture 2 is for" }), "master");
+    await waitFor(() => expect(calls("set_role")[0]?.args?.data).toEqual({ id: "s1", file: "other.png", role: "master" }));
+  });
+
   it("finds assets by name and kind, and groups the shots by scene", async () => {
     studio();
     const list = await screen.findByRole("navigation", { name: "Assets" });
