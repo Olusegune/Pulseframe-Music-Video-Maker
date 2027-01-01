@@ -22,7 +22,7 @@ import threading
 import time
 
 WAIT_S = 20.0
-_held: dict[str, list] = {}          # lock file path -> [depth, file]
+_held: dict[str, list] = {}          # project (see _key) -> [depth, file]
 _guard = threading.RLock()
 _threads: dict[str, threading.RLock] = {}  # same-thread nesting only; another thread waits
 
@@ -70,6 +70,18 @@ def _path(d: str) -> str:
     return os.path.join(d, "cache", ".project.lock")
 
 
+def _key(d: str) -> str:
+    """One name per project, so a lock this process already holds is always recognised. It comes from the project folder, which is there and stays as it is: the lock file may be
+    being made at this very moment, and Windows then spells its full path in more than one way (with or without \\\\?\\), which made a save wait for its own lock."""
+    try:
+        full = os.path.realpath(d)
+    except ValueError:  # an invalid path is left to the write to report
+        full = os.path.abspath(d)
+    if full.startswith("\\\\?\\UNC\\"):
+        full = "\\\\" + full[8:]
+    return os.path.normcase(full.removeprefix("\\\\?\\"))
+
+
 def _try(f) -> bool:
     try:
         if sys.platform == "win32":
@@ -109,18 +121,15 @@ def writes(fn):
 @contextlib.contextmanager
 def locked(d: str, wait: float = WAIT_S, check: bool = True):
     """Hold the project's write lock for the block. `check=False` is for putting a damaged project right."""
-    try:
-        path = os.path.normcase(os.path.realpath(_path(d)))
-    except ValueError:  # an invalid path is left to the write to report, as before
-        path = os.path.abspath(_path(d))
+    path, key = os.path.abspath(_path(d)), _key(d)
     deadline = time.monotonic() + max(0.0, wait)
     with _guard:
-        thread_lock = _threads.setdefault(path, threading.RLock())
+        thread_lock = _threads.setdefault(key, threading.RLock())
     message = "Another PULSEFRAME action is still changing this project. Wait a moment and try again."
     if not thread_lock.acquire(timeout=max(0.0, deadline - time.monotonic())):
         raise SystemExit(message)
     try:
-        held = _held.get(path)
+        held = _held.get(key)
         if held:
             held[0] += 1
         else:
@@ -150,13 +159,13 @@ def locked(d: str, wait: float = WAIT_S, check: bool = True):
                     if f is not None:
                         _release(f)
                     raise
-            _held[path] = held = [1, f]
+            _held[key] = held = [1, f]
         try:
             yield
         finally:
             held[0] -= 1
             if held[0] == 0:
-                _held.pop(path, None)
+                _held.pop(key, None)
                 if held[1] is not None:
                     _release(held[1])
     finally:
