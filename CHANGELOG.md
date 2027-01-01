@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Safer with projects from other people: a take that points to a file outside the project folder is no longer opened for previews and thumbnails. The export already refused it.
+
 ## 1.147.0: Light mode
 
 - **Light mode** (**Settings → This computer**) drops blur and movement so PULSEFRAME runs more smoothly on laptops and older computers. **Automatic** turns it on for computers with little memory or few processor threads.
