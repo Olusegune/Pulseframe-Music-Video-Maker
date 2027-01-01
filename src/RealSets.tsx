@@ -15,7 +15,8 @@ const tidy = (v: unknown, step: number) => (step >= 5 ? Math.round(Number(v)) : 
 /** A number that is saved when you leave it or press Enter, so a half-typed one is never sent. */
 function Num({ label, value, step, disabled, onSave }: { label: string; value: number; step: number; disabled: boolean; onSave: (v: number) => void }) {
   const [text, setText] = useState(String(value));
-  useEffect(() => setText(String(value)), [value]);
+  const [saved, setSaved] = useState(value);
+  if (saved !== value) { setSaved(value); setText(String(value)); }      // follow a new value while drawing, not afterwards: an effect could undo what was just typed
   const save = () => { const n = Number(text); if (text.trim() === "" || !Number.isFinite(n)) setText(String(value)); else if (n !== value) onSave(n); };
   return <label className="dim">{label}<input className="text-input" type="number" step={step} aria-label={label} value={text} disabled={disabled} onChange={(e) => setText(e.target.value)} onBlur={save}
                                               onKeyDown={(e) => { if (e.key === "Enter") save(); }} /></label>;
@@ -31,6 +32,7 @@ export function RealSets({ dir, shots, onClose }: { dir: string; shots: string[]
   const [cam, setCam] = useState("");
   const [thing, setThing] = useState("");
   const [at, setAt] = useState("");
+  const first = shots[0] ?? "";      // "the beginning": with no shot named the engine draws the room after every move in the story
   const [view, setView] = useState<RealView | null>(null);
   const [move, setMove] = useState({ shot: "", x: 0, z: 0, y: 0, state: "" });
   const [busy, setBusy] = useState(false);
@@ -46,9 +48,9 @@ export function RealSets({ dir, shots, onClose }: { dir: string; shots: string[]
   useEffect(() => {
     if (!id || !cam) return;
     let live = true;
-    api.realSets<RealView>("render", dir, { set: id, camera: cam, size: [960, 540], ...(at ? { shot: at } : {}) }).then((v) => { if (live) setView(v); }).catch((e) => { if (live) setErr(errorText(e)); });
+    api.realSets<RealView>("render", dir, { set: id, camera: cam, size: [960, 540], ...(at || first ? { shot: at || first } : {}) }).then((v) => { if (live) setView(v); }).catch((e) => { if (live) setErr(errorText(e)); });
     return () => { live = false; };
-  }, [dir, id, version, cam, at]);
+  }, [dir, id, version, cam, at, first]);
 
   const change = (action: Parameters<typeof api.realSets>[0], data: Record<string, unknown> = {}) => go(async () => {
     if (!set) return;
