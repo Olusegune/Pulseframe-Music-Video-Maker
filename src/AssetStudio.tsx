@@ -6,7 +6,7 @@ import { AffectedShots } from "./AffectedShots";
 import { AssetCreate } from "./AssetCreate";
 import { AssetPrompt } from "./AssetPrompt";
 import { RemovedNote, useAssetOps } from "./AssetEdit";
-import { isPicture, KIND_LABEL, LibrarySheet, ROLE_LABEL } from "./Board";
+import { isPicture, KIND_LABEL, LibrarySheet, MasterNote, rolesFor } from "./Board";
 import { AssetImport } from "./AssetImport";
 import { CropBoard } from "./CropBoard";
 import { PackTab } from "./PackTab";
@@ -276,9 +276,10 @@ export function AssetStudio({ dir, scenes, onClose, onChanged }: {
                 {pictures.map((f, n) => <figure key={f}>{thumb(f, `${it.name}, picture ${n + 1}`, "as-role")}
                   <figcaption><select className="text-input" aria-label={tr("What picture {n} is for", { n: n + 1 })} value={it.roles?.[f] ?? ""} disabled={it.sheet}
                     onChange={(e) => call("set_role", { id: it.id, file: f, role: e.target.value })}>
-                    {ROLE_LABEL.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></figcaption></figure>)}
+                    {rolesFor(it).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></figcaption></figure>)}
                 {!pictures.length && <p className="dim">{tr("No picture yet.")}</p>}
               </div>
+              {!it.sheet && pictures.length > 0 && <MasterNote it={it} />}
               {it.notes && <><b>{tr("Notes sent with it")}</b><p className="dim">{it.notes}</p></>}
             </div>}
           </section>

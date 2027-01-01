@@ -419,11 +419,13 @@ ROLES = {"identity": "identity reference for {name}: the same person or thing, w
          "body": "body reference for {name}: use the build and proportions only, not the face, clothes or background",
          "wardrobe": "clothing reference for {name}: use the clothes only, not the face, body or background",
          "location": "set / location reference: {name}",
+         "master": "the place itself, {name}, as it looks in every shot: keep the same walls, floor, windows, doors, furniture, colours and materials; "
+                   "the camera angle, the light and the people follow this shot",
          "expression": "expression reference: use only the expression, not the face, clothes or drawing style",
          "pose": "pose reference: use only the pose, not the face, clothes or drawing style",
          "composition": "composition reference: use only the framing and layout, not the people, clothes or drawing style",
          "board": "reference board for {name}, several views on one sheet: take the design from it, draw one of each, and do not copy its panels, text or layout"}
-ROLE_ORDER = {role: n for n, role in enumerate(ROLES)}        # who is sent first when a model takes fewer; no role counts as identity
+ROLE_ORDER = {**{role: n for n, role in enumerate(ROLES)}, "master": 0}        # who is sent first when a model takes fewer; no role counts as identity
 
 
 def reference_files(d: str, project: dict, shot: dict | None, scene_number=None, job_refs: list | None = None) -> list[dict]:
@@ -464,6 +466,8 @@ def reference_files(d: str, project: dict, shot: dict | None, scene_number=None,
             files = pictures + [f for f in files if media_kind(f) != "image"]
         elif job_refs is not None and revisions.current(it):
             continue                            # added after the job was queued
+        if "master" in roles.values():          # one picture decides how the place looks; its other pictures could disagree, so they stay home
+            files = [f for f in files if roles.get(f) == "master" or media_kind(f) != "image"]
         label = LABELS.get(it["kind"], "{name}").format(name=it["name"])
         if it.get("sheet"):
             label = "character sheet (faces, turnarounds, outfits)" if it["kind"] == "character" else \
@@ -497,8 +501,12 @@ def set_role(d: str, item_id: str, file: str, role: str) -> dict:
         raise SystemExit("That picture is no longer part of the reference.")
     if role and role not in ROLES:
         raise SystemExit("Choose what the picture is for from the list.")
+    if role == "master" and (it["kind"] != "set" or it.get("sheet")):
+        raise SystemExit("Only a picture of a place can be its master picture.")
     roles = it.get("roles") if isinstance(it.get("roles"), dict) else {}
     roles.pop(file, None)
+    if role == "master":                        # a place has one
+        roles = {f: r for f, r in roles.items() if r != "master"}
     if role:
         roles[file] = role
     it["roles"] = roles
@@ -512,17 +520,25 @@ def _role_of(item: dict, source: str) -> str:
 
 
 def fit_to_model(refs: list[dict], limits: dict) -> tuple[list[dict], list[str]]:
-    """Keep what the model can take (limits: {"image": n, "video": n, "audio": n}); report what was dropped."""
-    kept, dropped, used = [], [], {}
-    for r in refs:
-        m = r.get("media", "image")
-        cap = limits.get(m, 0)
-        if used.get(m, 0) < cap:
-            kept.append(r)
+    """Keep what the model can take (limits: {"image": n, "video": n, "audio": n}); report what was dropped. First come, first kept,
+    except that a place's master picture goes before everything but each person's first picture."""
+    order = list(range(len(refs)))
+    if any(r.get("role") == "master" for r in refs):
+        people, rank = set(), {}
+        for n, r in enumerate(refs):
+            who = tuple(r.get("names") or [r["label"]])
+            first = r.get("kind") == "character" and who not in people
+            if first:
+                people.add(who)
+            rank[n] = 0 if first else 1 if r.get("role") == "master" else 2
+        order.sort(key=lambda n: rank[n])
+    keep, used = set(), {}
+    for n in order:
+        m = refs[n].get("media", "image")
+        if used.get(m, 0) < limits.get(m, 0):
+            keep.add(n)
             used[m] = used.get(m, 0) + 1
-        else:
-            dropped.append(r["label"].split(" — ")[0])
-    return kept, dropped
+    return [r for n, r in enumerate(refs) if n in keep], [r["label"].split(" — ")[0] for n, r in enumerate(refs) if n not in keep]
 
 
 def save_library(d: str, p: dict, lib: dict, sources: dict | None = None) -> dict:
@@ -624,6 +640,9 @@ def replace(d: str, item_id: str, file: str, index: int | None = 0) -> dict:
     else:
         files.append(file)
     slot = _legacy_slot(p, it)
+    roles, gone = it.get("roles"), [f for f in it.get("files") or [] if f not in files]
+    if isinstance(roles, dict) and any(roles.get(f) == "master" for f in gone):     # the place keeps a master: the picture that took its seat
+        it["roles"] = {**{f: r for f, r in roles.items() if f not in gone}, file: "master"}
     it["files"] = list(dict.fromkeys(files))
     _legacy_set(p, slot, it)
     return save_library(d, p, lib)
