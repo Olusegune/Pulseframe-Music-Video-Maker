@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.149.0: 3D sets
 
 - New: **3D sets** (in the command list, and on a shot's Keyframe tab). Make a simple room from a few measurements, look at it through cameras on every side, and give a shot one of them. The shot's picture is then painted from what that camera sees, so walls and furniture stay where you put them. Things can move during the story. Free to make; nothing is sent until you make a picture, at the usual price.
 - Fixed: now and then a save waited 20 seconds and then said another action was still changing the project, when nothing else was. Nothing was lost, but that change was not saved.

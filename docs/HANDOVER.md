@@ -1,19 +1,19 @@
 # Handover: continuing on another PC
 
-Updated 2027-01-01, after PULSEFRAME 1.148.0.
+Updated 2027-01-01, after PULSEFRAME 1.149.0 and FilmCrafter 0.78.0.
 
 ## Where things stand
 | App | Latest release | Code to work from |
 |---|---|---|
-| PULSEFRAME | 1.148.0 (master picture for a place, safer shared projects) | `main` |
-| FilmCrafter | 0.77.2 (safer shared projects; set warnings came in 0.77.0) | `main` |
+| PULSEFRAME | 1.149.0 (3D sets; the master picture for a place came in 1.148.0) | `main` |
+| FilmCrafter | 0.78.0 (truer set views, set code shared with PULSEFRAME) | `main` |
 | Greenroom | 0.22.0 (Light mode) | `feat/agent-studio-presets`, not `main` |
 
 - All three are published for Windows, and installed copies are offered the update. Each release page says whether its Mac files are there yet.
 - PULSEFRAME 1.146.0 updated itself to 1.147.0 on a real PC, the setup file installed, and the program inside the .msi opened.
 - FilmCrafter did the same twice: 0.76.0 to 0.77.0, then 0.77.0 to 0.77.1.
 - **New in 1.148.0:** a master picture for a place (step 3a of the persistent sets plan). It keeps the look, not exact positions. Paid test on 2027-01-01 (6 pictures, 24 Kie credits, about $0.12): the room held together, but the camera did not move where the shots asked, whatever the wording.
-- **Not released yet:** 3D sets (step 3b, branch `feat/real-sets`): a box room with real cameras, and a shot's picture painted from one of them. The set code is one package, `setkit`, the same in both apps: change it in one and run `python scripts/setkit_sync.py <other repository>`.
+- **New in 1.149.0:** 3D sets (step 3b): a box room with real cameras, and a shot's picture painted from one of them. The set code is one package, `setkit`, the same in both apps: change it in one and run `python scripts/setkit_sync.py <other repository>`.
 - `main` needs passing checks and refuses force pushes.
 
 ## Set up the new PC
@@ -46,7 +46,7 @@ To only try the app, install the setup .exe or unzip the portable build from the
 
 ## What is left (in order)
 1. 3D sets were tested with money on 2027-01-01 (6 pictures, 24 Kie credits, about $0.12, Kie nano-banana-edit). With the whole place photo along, the model returned that photo; with small close-ups of it, or words alone, the camera went where the set put it. The close-ups are now the normal way. A basket moved by a story event was drawn in its new place from the front camera, with the rest of the room unchanged. Not tested: shots with people, and other models.
-2. Merge and release 3D sets in both apps together, since they share the set code.
+2. Keep releasing both apps together when the set code changes, since they share it.
 3. Back up the update keys (see below), or add them as GitHub secrets so GitHub can make signed files.
 4. Real "Watch my film" run (about 2 cents per minute of film; needs the Google key in Settings and the owner pressing "Send and watch").
 5. Owner only: code-signing certificate, trying a Mac build.
