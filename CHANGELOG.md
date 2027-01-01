@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Fixed: now and then a save waited 20 seconds and then said another action was still changing the project, when nothing else was. Nothing was lost, but that change was not saved.
+- The instruction sent with a place's master picture no longer repeats a word.
+
 ## 1.148.0: a master picture for a place
 
 - **A master picture for a place** (Assets, a place, **Details**, or the library): choose one picture of a place and it goes with every shot set there, in place of its other pictures, so the place keeps its look. It holds the look, not exact positions. When a model takes few pictures, it goes after each person's first picture and before everything else.

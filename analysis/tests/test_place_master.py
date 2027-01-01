@@ -82,3 +82,15 @@ def test_the_master_keeps_its_seat_but_never_takes_a_face(d):
     spare, master = {"label": "a again", "kind": "character", "names": ["a"]}, {"label": "place", "kind": "set", "role": "master", "names": ["p"]}
     assert library.fit_to_model([a, spare, b, master], {"image": 2})[0] == [a, b]
     assert library.fit_to_model([a, spare, b, master], {"image": 3})[0] == [a, b, master]
+
+
+def test_the_model_is_told_about_the_master_in_plain_words(d, monkeypatch):
+    from pulseframe_analysis import render
+    blank = dict.fromkeys(("items", "enum", "default", "minimum", "maximum", "max_items", "max_length"))
+    fields = [{**blank, "name": "prompt", "type": "string", "description": "", "required": True},
+              {**blank, "name": "image_urls", "type": "array", "items": "string", "max_items": 10, "description": "List of URLs of input images", "required": True}]
+    model = render._finish("kie", "google/nano-banana-edit", "Nano Banana Edit", "", fields)
+    monkeypatch.setattr(render, "manifest", lambda provider, model_id, refresh=False: model)      # the real one is read from the provider's site
+    library.set_role(d, "s1", "assets/refs/wide.png", "master")
+    said = json.dumps(render.preview(d, "S01-01", "kie", "google/nano-banana-edit", {}, "image")["payload"])
+    assert "reference image is the place itself, Rooftop" in said and "the the " not in said
