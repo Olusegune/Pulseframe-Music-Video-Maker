@@ -245,6 +245,18 @@ Select a shot and the inspector shows its tabs (here in Director Mode):
 
 **Apply the shape to a new sheet:** use **Save & generate a candidate…**, then choose **Character sheet** in Overview. The project art style and saved proportions are on by default; turn either off to use your description alone. Keep the current sheet as the identity reference, choose a model that accepts images, confirm the price, and open **Inspect full size** on the result. Check the face and every view, then choose **Use this**. The quick **Try this look** action can use lower quality; a full redraw is the final-sheet route. [Generation and review walkthrough](ASSET_STYLIZATION_HANDOFF.md).
 
+### 3D sets: the same place from every side
+
+A picture of a place shows it from one side only, so a picture model has to guess the rest. A **3D set** is a simple room with real measurements and cameras. Give a shot one of its cameras and the shot's picture is painted from what that camera sees.
+
+1. Choose a shot, open its **Keyframe** tab, then **3D set**, **Make a 3D set…** (or run **3D sets** from the command list).
+2. Under **Make a box room**, type the room's size, choose where the door and window are, add the furniture, and press **Make the room**. The shapes are plain on purpose: they only say where things are.
+3. Look through the cameras: front, left, right, opposite and above. **Add a camera** copies the one you are looking through; change its numbers to move it. For a low shot, lower the height.
+4. Under **Which camera each shot uses**, give each shot its camera.
+5. To have something move in the story, choose it under **Things in the room**, open **It moves during the story**, and say after which shot and where it goes.
+
+All of this is free and stays on your computer. The view is sent only when you make a shot's picture, at the usual price. Pictures already made are not changed; the shot says when its set has changed since. A shot with no set camera works as before, and you can switch the set off for one shot. The room's colours and materials come from your pictures and your words, so keep the place in the library too. When a shot looks from another angle, the place's picture is normally left out, because it would pull the camera back to its own side. The set guides the picture; the model can still get details wrong, so look before you approve.
+
 ### Reference pack: expressions, poses and more
 
 **Generate** in a character's Overview makes one picture or one character sheet (usually the front, side and back with a head close-up). Expressions, poses, mouth shapes and details are made in the character's **Reference pack** tab.
