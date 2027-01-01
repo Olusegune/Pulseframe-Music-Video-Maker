@@ -1,7 +1,8 @@
 # Changelog
 
-## Unreleased: Light mode, part two
+## 1.147.0: Light mode
 
+- **Light mode** (**Settings → This computer**) drops blur and movement so PULSEFRAME runs more smoothly on laptops and older computers. **Automatic** turns it on for computers with little memory or few processor threads.
 - **Faster export** uses the computer's video chip (Settings, under Light mode; Automatic follows Light mode). Much quicker, a somewhat larger file; the processor is used if the chip does not work.
 - In Light mode, big clips get small preview copies for playback. The finished film never uses them.
 - In Light mode, word timing uses a smaller, quicker speech model.
