@@ -1,8 +1,8 @@
 {
-  "version": "1.148.0",
+  "version": "1.149.0",
   "date": "1 Jan 2027",
   "notes": [
-    "A master picture for a place: one picture keeps a place looking the same in every shot.",
-    "Safer with projects made by other people."
+    "3D sets: make a simple room, place cameras in it, and a shot is painted from what its camera sees.",
+    "Fixed: now and then a save waited 20 seconds and was refused."
   ]
 }
