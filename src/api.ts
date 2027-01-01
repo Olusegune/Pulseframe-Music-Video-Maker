@@ -240,6 +240,15 @@ export type BoardShot = { earlier?: string[]; id: string; scene: number; heading
   thumb_source: "render" | "keyframe" | "storyboard" | "placeholder"; preview: string | null; keyframe: string | null;
   transition?: string; transition_s?: number | null; fit?: FitChoice | null; take_seconds?: number | null; preview_drift?: { amp: number; period: number } | null; preview_kind?: "image" | "video" | null; preview_motion?: string | null; preview_proxy?: string | null; keyframe_check?: "fail" | "look" | "pass" | null; keyframe_model?: string | null;
   versions: Version[]; references: { id: string; kind: RefKind; name: string; from: string }[] };
+export type RealCamera = { id: string; name: string; x: number; y: number; z: number; yaw: number; pitch: number; fov: number };
+export type RealModel = { id: string; name: string; x: number; y: number; z: number; yaw: number; wall?: boolean };
+export type RealSet = { id: string; name: string; version: number; locked: boolean; cameras: RealCamera[]; models: RealModel[]; events: { id: string; shot: string; model?: string | null; state: string }[];
+  shots: { shot: string; camera: string }[]; can_undo: boolean; can_redo: boolean };
+export type RealSetList = { sets: { id: string; name: string }[] };
+export type RealView = { file: string; warnings: string[]; uncovered: number };
+export type SetViewStatus = { film: boolean; on: boolean; changed: boolean; chosen?: { set: string; camera: string } | null; picture_camera?: string | null;
+  view: { set: string; set_name: string; camera: string; camera_name: string; file: string | null; words: string; reason: string; warning?: string; other_angle?: boolean } | null;
+  sets: { id: string; name: string; locked: boolean; cameras: { id: string; name: string }[] }[] };
 export type Board = { plan: string; shots: BoardShot[]; library: Library };
 
 export type ProposedAction = { type: "action" | "direction" | "error"; message?: string; action?: "render" | "lock" | "unlock" | "approve_latest" | "approve_keyframes";
@@ -461,6 +470,10 @@ export const api = {
     invoke<ProposedAction>("parse_action", { dir, note, selected, playhead }),
   providers: <T = ProviderStatus | ProviderStatus["comfyui"]>(action: "status" | "comfy_config" | "comfy_add" | "comfy_remove" | "seedream" | "seedream_auto", data: Record<string, unknown> = {}) =>
     invoke<T>("providers", { action, data }),
+  /** 3D sets (setkit/worldlock.py): rooms with positions and cameras, drawn on this computer. Free; nothing is sent or generated. */
+  realSets: <T = RealSet>(action: "list" | "get" | "box_room" | "camera_set" | "camera_remove" | "model_set" | "model_remove" | "event_set" | "event_remove" | "render" | "undo" | "redo" | "set_remove", dir: string, data: Record<string, unknown> = {}) => invoke<T>("real_sets", { dir, action, data }),
+  /** What a 3D set gives one shot (setkit/setview.py). Free and local. */
+  setView: (dir: string, action: "status" | "use" | "camera" | "picture", data: Record<string, unknown>) => invoke<SetViewStatus>("set_view", { dir, action, data }),
   library: <T = unknown>(dir: string, action: string, data: Record<string, unknown> = {}) => noteChange("library", action, invoke<T>("library", { dir, action, data })),
   storyboard: (dir: string) => invoke<Board>("library", { dir, action: "storyboard", data: {} }),
   thumbs: (dir: string, srcs: string[]) => invoke<Record<string, string | null>>("library", { dir, action: "thumbs", data: { srcs } }),
