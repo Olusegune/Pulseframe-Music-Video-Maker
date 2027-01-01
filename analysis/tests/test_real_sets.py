@@ -28,6 +28,17 @@ def d(tmp_path):
     return d
 
 
+@pytest.fixture(autouse=True)
+def offline_model(monkeypatch):
+    """The model's details are normally read from the provider's site: given here, so no test needs the internet."""
+    blank = dict.fromkeys(("items", "enum", "default", "minimum", "maximum", "max_items", "max_length"))
+    fields = [{**blank, "name": "prompt", "type": "string", "max_length": 20000, "description": "The prompt for image editing", "required": True},
+              {**blank, "name": "image_urls", "type": "array", "items": "string", "max_items": 10, "description": "List of URLs of input images", "required": True},
+              {**blank, "name": "aspect_ratio", "type": "string", "enum": ["1:1", "9:16", "16:9", "21:9", "auto"], "description": "Aspect ratio of the output image", "required": False}]
+    model = render._finish("kie", "google/nano-banana-edit", "Nano Banana Edit", "", fields)
+    monkeypatch.setattr(render, "manifest", lambda provider, model_id, refresh=False: model)
+
+
 def sent(d, shot=SHOTS[0]):
     return render.preview(d, shot, "kie", "google/nano-banana-edit", {}, "image")
 
