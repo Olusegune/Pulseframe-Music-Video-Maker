@@ -1,7 +1,8 @@
 {
-  "version": "1.146.0",
-  "date": "30 Dec 2026",
+  "version": "1.147.0",
+  "date": "1 Jan 2027",
   "notes": [
-    "PULSEFRAME can now install its own updates, after you say yes."
+    "Light mode: runs more smoothly on laptops and older computers.",
+    "Faster export with the computer's video chip."
   ]
 }

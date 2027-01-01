@@ -1432,7 +1432,7 @@ PULSEFRAME has no account, no server of its own and no usage tracking. Material 
 
 ## Light mode
 
-In **Settings → This computer → Light mode**, PULSEFRAME can drop blur and movement so it runs more smoothly on laptops and older computers. **Automatic** (the default) turns it on when the computer has less than 12 GB of memory or four or fewer processor threads. Progress spinners keep moving. It changes only how the screens look, not your video.
+In **Settings → This computer → Light mode**, PULSEFRAME can drop blur and movement so it runs more smoothly on laptops and older computers. **Automatic** (the default) turns it on when the computer has less than 12 GB of memory or four or fewer processor threads. Progress spinners keep moving. Your finished video keeps its full size and quality.
 
 When Light mode is on, PULSEFRAME also:
 
