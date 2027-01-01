@@ -1086,6 +1086,8 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
         overrides[roles["ref_videos"]] = [ref_video]
     payload: dict = {}
     look = resolve_look(project, (scene or {}).get("number"), shot.get("id"))  # the same look wording goes into every shot of the project (a scene played in its own look gets that one)
+    from .setkit import setview
+    look = setview.look_words(look, [r["label"] for r in refs])
     from . import styleguard as SG   # a stylised look is kept: words that ask for a photograph, from elsewhere in the prompt, are reworded (see styleguard.py)
     style = SG.sanitize(plan.get("meta", {}).get("VISUAL STYLE", ""), project, look["id"])
     blocks: list[tuple[int, str]] = []  # (priority, text); lowest priority is dropped first if too long
@@ -1156,6 +1158,8 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
         blocks.append((9, shot["locked_design"]))
     if shot.get("continuity_notes") and not only:   # the shot's own continuity requirements
         blocks.append((8, "Continuity for this shot: " + "; ".join(n.rstrip(".") for n in shot["continuity_notes"]) + "."))
+    if shot.get("_set_state"):
+        blocks.append((8, f"In this shot: {shot['_set_state']}."))
     rough_move = str(shot.get("camera_words") or "") if "duration" in roles else ""     # the rough animation's camera, said (previs.py)
     cam = [shot.get("framing"), shot.get("lens"), None if rough_move else shot.get("camera_movement") or ", ".join(shot.get("camera_moves", []))]
     cam = [c for c in cam if c]
@@ -2852,12 +2856,18 @@ def _submit(d: str, store: Store, project: dict, p, j: dict) -> None:
     if j.get("custom_prompt"):
         shot = {**shot, "custom_prompt": j["custom_prompt"], "prompt_only": bool(j.get("prompt_only"))}
     from .revisions import MissingPicture
+    from .setkit import setview
+    set_record = None
     try:
         ref_files = [] if j.get("kind") == "lipsync" or hf else _reference_files(d, project, shot, scene, j.get("refs_used"))
     except MissingPicture as e:
         raise RequestProblem(f"Not sent (nothing was charged). {e}")
     if j.get("kind") == "image":
         ref_files = [r for r in ref_files if not r["label"].startswith("set and props") and r.get("media", "image") == "image"]
+        view_ref, set_words, set_record = setview.reference(d, j["shot_id"])      # the set from this shot's camera: where things stand
+        ref_files += view_ref
+        if set_words:
+            shot = {**shot, "_set_state": set_words}
         ref_files += _previous_shot_ref(d, j["plan"], plan, j["shot_id"])
         if j.get("frame") == "end":
             from . import frames
@@ -2888,7 +2898,11 @@ def _submit(d: str, store: Store, project: dict, p, j: dict) -> None:
                 ref_files = previs.add_to(d, j["shot_id"], j["previs"], man, ref_files)
             except SystemExit as e:
                 raise RequestProblem(f"Not sent (nothing was charged). {e}")
-        ref_files, _ = library.fit_to_model(ref_files, ref_limits(man, bool(kf) and not (j.get("previs") and _exclusive_model(man))))
+        had_view = any(r.get("kind") == "setview" for r in ref_files)
+        ref_files, _ = setview.fit(ref_files, ref_limits(man, bool(kf) and not (j.get("previs") and _exclusive_model(man))), _copies_look(project, scene, j["shot_id"]))
+        if had_view and not any(r.get("kind") == "setview" for r in ref_files):
+            set_record = None
+            emit(event="progress", stage=f"{j['shot_id']}: this model takes too few reference pictures, so the set view was left out")
     refs = [] if j.get("kind") == "lipsync" else _uploaded(d, p, ref_files)
     if j.get("kind") == "lipsync":
         src = next((x for x in store.jobs if x["id"] == j.get("source_job")), None)
@@ -2937,7 +2951,7 @@ def _submit(d: str, store: Store, project: dict, p, j: dict) -> None:
     except Exception:
         est = {"usd": None}
     kf_used = approved_keyframe(d, j["plan"], j["shot_id"]) if j.get("kind", "video") == "video" and not j.get("refs_only") else None
-    store.begin_send(j, payload=payload, attempts=j["attempts"] + 1, estimate_usd=est.get("usd"), keyframe_ref=kf_used)
+    store.begin_send(j, payload=payload, attempts=j["attempts"] + 1, estimate_usd=est.get("usd"), keyframe_ref=kf_used, set_ref=set_record)
     emit(event="progress", stage=f"sending {j['shot_id']} to {j['provider']}")
     sub = p.submit(j["model"], payload)
     store.update(j, state="submitted", provider_job_id=sub.pop("id"), provider_meta=sub, submitted=int(time.time()))
@@ -3274,6 +3288,16 @@ def _save_last_frame(d: str, j: dict, url: str) -> str | None:
         return None
 
 
+def _land(part: str, out: str) -> None:
+    """Put a finished download in its place. Two renderers can fetch the same result at once: each has its own part file, and the second to finish leaves the first one's file alone."""
+    try:
+        os.replace(part, out)
+    except OSError:
+        if not os.path.exists(out):
+            raise
+        os.remove(part)
+
+
 def _check(d: str, store: Store, p, j: dict) -> None:
     res = p.poll(j["model"], j["provider_job_id"], j.get("provider_meta"))
     if res["state"] == "running":
@@ -3303,10 +3327,11 @@ def _check(d: str, store: Store, p, j: dict) -> None:
         headers = getattr(p, "h", {}) if res.get("auth") else {}
         with requests.get(url, stream=True, timeout=300, headers=headers) as r:
             r.raise_for_status()
-            with open(out + ".part", "wb") as f:
+            part = f"{out}.{os.getpid()}.part"
+            with open(part, "wb") as f:
                 for chunk in r.iter_content(1 << 20):
                     f.write(chunk)
-        os.replace(out + ".part", out)
+        _land(part, out)
     if j.get("extend_of"):   # the new part is joined to the take it continues; the take itself is untouched
         from . import extend
         base = next((x for x in store.jobs if x["id"] == j["extend_of"]), None)
@@ -3890,6 +3915,11 @@ def lip_notes(shot: dict, sung: dict | None, refs: list, prompt: str) -> list[st
     return out
 
 
+def _copies_look(project: dict, scene: dict | None, shot_id: str) -> bool:
+    """Whether the film takes its look from its pictures, so a place picture is still worth sending to a shot seen from another angle."""
+    return resolve_look(project, (scene or {}).get("number"), shot_id)["id"] == "auto"
+
+
 def preview(d: str, shot_id: str, provider: str, model: str | None, overrides: dict | None, kind: str = "video") -> dict:
     """Show exactly what would be sent (reference URLs shown as local files). Costs nothing."""
     project = _read(os.path.join(d, "project.json"), {})
@@ -3908,7 +3938,7 @@ def preview(d: str, shot_id: str, provider: str, model: str | None, overrides: d
         shot = {**shot, "note": direction}
     refs_only = bool(overrides.pop("_refs_only", False))
     man = manifest(provider, model or default_model(provider, kind))
-    from . import library
+    from .setkit import setview
     plan_name = "directed" if os.path.exists(os.path.join(d, "directed.json")) else "production"
     kf = approved_keyframe(d, plan_name, shot_id) if kind == "video" and not refs_only else None
     end, frame_info = None, None
@@ -3923,6 +3953,10 @@ def preview(d: str, shot_id: str, provider: str, model: str | None, overrides: d
     files = [r for r in _reference_files(d, project, shot, scene)
              if kind != "image" or (not r["label"].startswith("set and props") and r.get("media", "image") == "image")]
     if kind == "image":
+        view_ref, set_words, _ = setview.reference(d, shot_id)
+        files += view_ref
+        if set_words:
+            shot = {**shot, "_set_state": set_words}
         files += _previous_shot_ref(d, plan_name, plan, shot_id)
     if kf:
         files = [r for r in files if not r.get("sheet")]
@@ -3939,7 +3973,7 @@ def preview(d: str, shot_id: str, provider: str, model: str | None, overrides: d
             except SystemExit as e:
                 rough_problem = str(e)
     moved = bool(rough and rough["keyframe_as_reference"])
-    files, dropped = library.fit_to_model(files, ref_limits(man, bool(kf) and not moved))
+    files, dropped = setview.fit(files, ref_limits(man, bool(kf) and not moved), _copies_look(project, scene, shot_id))
     refs = [{"label": r["label"], "url": f"(upload) {os.path.basename(r['path'])}", "media": r.get("media", "image"),
              "path": os.path.relpath(r["path"], d).replace(os.sep, "/")} for r in files]
     af = kind == "video" and audio_first(d, project, shot, plan, man)

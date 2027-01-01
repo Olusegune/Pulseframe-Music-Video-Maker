@@ -111,6 +111,7 @@
     "resources": {
       "icons/document.ico": "document.ico",
       "../analysis/pulseframe_analysis/*.py": "engine/pulseframe_analysis/",
+      "../analysis/pulseframe_analysis/setkit/*.py": "engine/pulseframe_analysis/setkit/",
       "../analysis/pulseframe_analysis/styles.json": "engine/pulseframe_analysis/styles.json",
       "../analysis/pulseframe_analysis/presets_builtin.json": "engine/pulseframe_analysis/presets_builtin.json",
       "../analysis/pulseframe_analysis/rendering_presets.json": "engine/pulseframe_analysis/rendering_presets.json",

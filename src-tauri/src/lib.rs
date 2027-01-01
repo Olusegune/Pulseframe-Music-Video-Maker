@@ -1210,6 +1210,29 @@ async fn library(app: AppHandle, dir: String, action: String, data: Option<Value
     }).await.map_err(err)?
 }
 
+/// 3D sets (pulseframe_analysis.worldlock): rooms with positions and cameras. Free and local: no key is given to the engine, nothing is sent or generated. Only actions that take no file path are offered.
+#[tauri::command]
+async fn real_sets(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
+    const ACTIONS: [&str; 13] = ["list", "get", "box_room", "camera_set", "camera_remove", "model_set", "model_remove", "event_set", "event_remove", "render", "undo", "redo", "set_remove"];
+    if !ACTIONS.contains(&action.as_str()) {
+        return Err("Unknown action.".into());
+    }
+    let d = project_dir(&dir)?.to_string_lossy().to_string();
+    let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.worldlock".into(), action, d, "--data".into(), data.to_string()];
+    tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "real_sets", &args, &[])).await.map_err(err)?
+}
+
+/// What a 3D set gives one shot (pulseframe_analysis.setview): status | use | camera | picture. Free and local: it draws the set into the project's cache.
+#[tauri::command]
+async fn set_view(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
+    if !["status", "use", "camera", "picture"].contains(&action.as_str()) {
+        return Err("Unknown action.".into());
+    }
+    let d = project_dir(&dir)?.to_string_lossy().to_string();
+    let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.setview".into(), action, d, "--data".into(), data.to_string()];
+    tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "set_view", &args, &[])).await.map_err(err)?
+}
+
 /// "Regenerate shot 12 using Kling" -> a proposed action (nothing is sent; the app confirms and prices it first).
 #[tauri::command]
 async fn parse_action(app: AppHandle, dir: String, note: String, selected: Option<String>, playhead: Option<f64>) -> Result<Value, String> {
@@ -3562,7 +3585,7 @@ pub fn run() {
             analyze_project, direct_project, ensure_renderer, render_catalog, model_manifest, render_preview,
             queue_render, confirm_spend, spend_plan, resolve_job, export_project, list_styles, set_look, app_ready, render_estimate,
             save_project, save_project_as, backups, frames, show, voices, is_show, launch_path, engine_status, setup_engine, engine_setup_size, set_project_settings, import_reference, set_keyframe, add_reference, remove_reference,
-            creative_directions, write_treatment, director_command, undo_command, library, parse_action, providers,
+            creative_directions, write_treatment, director_command, undo_command, library, real_sets, set_view, parse_action, providers,
             watch_film, rendering, restyle, rerender, editor_bridge, enhance_advice, ai_governance, onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, preview_script, choreography, lighting, ai_brain, budget, diagnostics, media, continuity, performance, routing, local_models, supervisor, direction_library, recents, hidden_count, pack_project, pack_size, open_pulse, recover_project, import_video, import_video_make, directors_cut, golden, lipsync_check, review_backlog, comfy_setup, comfy_install, compose, overnight, producer, refgen, spoken, overlays, captions, director_audit, songgen, fonts, editor_export, camera, producer_plan, check_update, install_update, title_card, cleanup, custom_frame, layer_kit, colour_match, grading, editing, motion, keyframe_check, shot_sound, acting, performance_director, presets, dance, track, upscale, proof, shot_history, retry_cheaper, keyframe_set, hand_fix, nb3_tools, fit, guardian, agent, agent_connect, checkup, moves, singers, discover, guide, make_sample, integrity, direction, stylebible, lookcheck, director_style, director_chat, instruments, advisor, pacing, edit_pass, timeline, production_ledger, production_run, autonomy, versions, directors_review, sound_lanes, cast_board, previs
         ])
         .run(tauri::generate_context!())

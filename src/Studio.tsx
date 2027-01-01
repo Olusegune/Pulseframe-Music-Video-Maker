@@ -101,6 +101,8 @@ import { CreativeDirections } from "./Directions";
 import { CommandToast, DirectorCommand, type CommandResult } from "./Command";
 import { MaterialsPanel } from "./Materials";
 import { AssetStudio } from "./AssetStudio";
+import { RealSets } from "./RealSets";
+import { SetViewPanel } from "./SetViewPanel";
 import { ApproveKeyframes, LibrarySheet, ShotViewer, StoryCards, useBoard } from "./Board";
 import { SelectReview } from "./SelectReview";
 import { TestShotSheet, TestShotWatch } from "./OneShotTest";
@@ -217,6 +219,12 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
   const openMake = useMemo(() => { try { const k = `pf-open-refgen:${project.dir}`; const on = localStorage.getItem(k) === "1"; if (on) localStorage.removeItem(k); return on; } catch { return false; } }, [project.dir]);
   const [libraryOpen, setLibraryOpen] = useState(openMake);
   const [assetsOpen, setAssetsOpen] = useState(false);
+  const [setsOpen, setSetsOpen] = useState(false);
+  useEffect(() => {
+    const openSets = () => setSetsOpen(true);
+    window.addEventListener("pf-open-sets", openSets);
+    return () => window.removeEventListener("pf-open-sets", openSets);
+  }, []);
   const [scriptOpen, setScriptOpen] = useState(false);
   const [inspW, setInspW] = useState(() => { try { return Math.min(720, Math.max(320, Number(localStorage.getItem("pf-insp-w")) || 400)); } catch { return 400; } });
   const inspRef = useRef(inspW); inspRef.current = inspW;
@@ -874,6 +882,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
                          <Fold id="shot-continuity" title={tr("Continuity")} hint={tr("where this shot starts from")}><ShotContinuity dir={project.dir} shotId={s.id} onChanged={mediaChanged} /></Fold>
                        </>,
                        keyframe: (go) => <>
+                         <SetViewPanel dir={project.dir} shot={s.id} />
                          <KeyframeLook dir={project.dir} shotId={s.id} own={ownLooks} filmLook={look.style} sceneLook={effectiveLook(ownLooks ? { scenes: ownLooks.scenes } : null, s.id, s.scene, look.style)}
                                        now={effectiveLook(ownLooks, s.id, s.scene, look.style)} madeIn={keyframeMadeIn(pj, kfRef)} onChanged={setOwnLooks} />
                          <KeyframePanel dir={project.dir} shot={s} plan={planName} aspect={aspectCss(frame.aspect_ratio)} frame={frame.aspect_ratio} quality={frame.quality}
@@ -917,6 +926,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
       {contOpen && <ContinuitySheet dir={project.dir} onClose={() => setContOpen(false)} onSelectShot={(id) => setSel({ kind: "shot", id })} />}
       {choreoOpen && <ChoreoSheet project={project} onClose={() => setChoreoOpen(false)} onChanged={() => window.dispatchEvent(new Event("pf-choreo-changed"))} />}
       {scriptOpen && <ScriptSheet project={project} onClose={() => setScriptOpen(false)} onDone={() => { setScriptOpen(false); onReload(); }} />}
+      {setsOpen && <RealSets dir={project.dir} shots={shots.map((x) => x.id)} onClose={() => setSetsOpen(false)} />}
       {assetsOpen && <AssetStudio dir={project.dir} scenes={scenes.map((s) => ({ number: s.number, heading: s.heading }))}
                                   onClose={() => setAssetsOpen(false)} onChanged={reloadBoard} />}
       {libraryOpen && <LibrarySheet dir={project.dir} scenes={scenes.map((s) => ({ number: s.number, heading: s.heading }))}
@@ -1065,6 +1075,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
           plan && { id: "governance", label: tr("AI: what it may do, and what it did"), hint: tr("Every AI part in one list: what it can change, what leaves this computer, whether it can spend, and what it has done here (free, read-only)"), run: () => setGovOpen(true), keys: "" },
           plan && { id: "lighting", label: tr("Light the story"), hint: tr("Read each shot's mood and plan the light to match (free)"), run: () => setLightOpen(true) },
           { id: "assets", label: tr("Asset studio"), hint: tr("Pictures, versions and where each is used"), run: () => setAssetsOpen(true) },
+          { id: "realsets", label: tr("3D sets"), hint: tr("Rooms with real cameras, so a place stays the same from every side (free)"), run: () => setSetsOpen(true) },
           { id: "library", label: tr("Reference library"), hint: tr("Characters, places, props"), run: () => setLibraryOpen(true) },
           { id: "directions", label: tr("Directions"), run: () => setDlOpen(true) },
           { id: "project", label: tr("Project page"), hint: tr("Title, tempo, cast, look"), run: () => { setSel(null); setInspector(true); } },
