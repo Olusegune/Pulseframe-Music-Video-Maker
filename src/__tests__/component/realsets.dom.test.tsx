@@ -47,6 +47,7 @@ describe("3D sets", () => {
     const height = await screen.findByLabelText("Height (m)");
     fireEvent.change(height, { target: { value: "0.4" } }); fireEvent.blur(height);
     await waitFor(() => expect(calls("real_sets", "render").length).toBeGreaterThan(1));
+    await waitFor(() => expect((screen.getByText("Undo").closest("button") as HTMLButtonElement).disabled).toBe(false));      // off while the save is running
     fireEvent.click(screen.getByText("Undo"));
     await waitFor(() => expect(calls("real_sets", "undo")).toEqual([{ set: "ws-1" }]));
     expect(calls("real_sets", "render").every((d) => d.set === "ws-1")).toBe(true);
