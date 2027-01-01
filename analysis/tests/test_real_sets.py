@@ -189,3 +189,28 @@ def test_two_renderers_fetching_the_same_picture_do_not_collide(tmp_path, monkey
     assert sorted(os.listdir(tmp_path)) == ["x.png"]
     with pytest.raises(OSError):
         render._land(a, str(tmp_path / "missing.png"))
+
+
+def test_a_film_that_copies_its_look_sends_close_ups_for_another_angle(d):
+    """Paid tests, 2027-01-01: with the whole place picture along, the model gave that picture back; with close-ups of it the camera went where the set put it."""
+    p = os.path.join(d, "project.json")
+    data = json.load(open(p, encoding="utf-8"))
+    del data["look"]
+    json.dump(data, open(p, "w", encoding="utf-8"))
+    rng = np.random.default_rng(1)
+    Image.fromarray(rng.integers(0, 255, (360, 640, 3), dtype=np.uint8)).save(os.path.join(d, "assets/refs/room.png"))
+    s = boxroom.build(d, ROOM)
+    setview.camera(d, SHOTS[0], s["id"], cam(s, "From the left"))
+    turned = sent(d)
+    assert labels(turned) == [setview.LABEL, setview.CLOSEUP_LABEL]
+    assert os.path.getsize(os.path.join(d, turned["references"][1]["path"])) > 1000
+    said = json.dumps(turned["payload"])
+    assert "Match the visual style of the reference images" not in said and "light of the close-ups" in said
+    setview.camera(d, SHOTS[0], s["id"], cam(s, "Front"))
+    assert any("the place itself" in x for x in labels(sent(d)))      # from the same side the place picture is still sent whole
+
+
+def test_people_in_the_pictures_keep_the_films_own_look_words():
+    auto = {"id": "auto", "prompt": "Match the references", "avoid": ""}
+    assert setview.look_words(auto, [setview.LABEL, "Ada"]) == auto and setview.look_words({**auto, "id": "anime"}, [setview.LABEL])["prompt"] == auto["prompt"]
+    assert setview.look_words(auto, [setview.LABEL])["prompt"].startswith("A finished film picture")

@@ -1086,6 +1086,8 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
         overrides[roles["ref_videos"]] = [ref_video]
     payload: dict = {}
     look = resolve_look(project, (scene or {}).get("number"), shot.get("id"))  # the same look wording goes into every shot of the project (a scene played in its own look gets that one)
+    from .setkit import setview
+    look = setview.look_words(look, [r["label"] for r in refs])
     from . import styleguard as SG   # a stylised look is kept: words that ask for a photograph, from elsewhere in the prompt, are reworded (see styleguard.py)
     style = SG.sanitize(plan.get("meta", {}).get("VISUAL STYLE", ""), project, look["id"])
     blocks: list[tuple[int, str]] = []  # (priority, text); lowest priority is dropped first if too long

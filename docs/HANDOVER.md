@@ -45,7 +45,7 @@ To only try the app, install the setup .exe or unzip the portable build from the
 - No paid "Watch my film" run has been recorded as tested.
 
 ## What is left (in order)
-1. A small paid test of 3D sets in PULSEFRAME (quote first): do the cameras go where the shots ask?
+1. 3D sets were tested with money on 2027-01-01 (5 pictures, 20 Kie credits, about $0.10, Kie nano-banana-edit). With the whole place photo along, the model returned that photo; with small close-ups of it, or words alone, the camera went where the set put it. The close-ups are now the normal way. Not tested: shots with people, other models, and a thing that moves while the camera stays at the front.
 2. Merge and release 3D sets in both apps together, since they share the set code.
 3. Back up the update keys (see below), or add them as GitHub secrets so GitHub can make signed files.
 4. Real "Watch my film" run (about 2 cents per minute of film; needs the Google key in Settings and the owner pressing "Send and watch").
