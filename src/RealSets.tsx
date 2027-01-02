@@ -1,6 +1,6 @@
 import { t as tr } from "./i18n";
 import { useCallback, useEffect, useState } from "react";
-import { api, errorText, type RealCamera, type RealModel, type RealSet, type RealSetList, type RealView } from "./api";
+import { api, errorText, type RealCamera, type RealModel, type RealPerson, type RealSet, type RealSetList, type RealView } from "./api";
 import { BoxRoom } from "./BoxRoom";
 import { Sheet } from "./Sheet";
 import * as I from "./icons";
@@ -8,6 +8,9 @@ import "./sets.css";
 
 const CAMERA: [keyof RealCamera & string, string, number][] = [["x", "Across (m)", 0.1], ["z", "Depth (m)", 0.1], ["y", "Height (m)", 0.1], ["yaw", "Turn (°)", 5], ["pitch", "Tilt (°)", 5], ["fov", "How wide it sees (°)", 5]];
 const THING: [keyof RealModel & string, string, number][] = [["x", "Across (m)", 0.1], ["z", "Depth (m)", 0.1], ["y", "Off the floor (m)", 0.1], ["yaw", "Turn (°)", 15]];
+
+const PERSON: [keyof RealPerson & string, string, number][] = [["x", "Across (m)", 0.1], ["z", "Depth (m)", 0.1], ["facing", "Facing (°)", 15], ["height", "How tall (m)", 0.05]];
+const TALL = 1.75;      // as setkit/people.py
 
 /** As shown: whole degrees, centimetres (a lens width comes back as 70.01). */
 const tidy = (v: unknown, step: number) => (step >= 5 ? Math.round(Number(v)) : Math.round(Number(v) * 100) / 100);
@@ -22,6 +25,22 @@ function Num({ label, value, step, disabled, onSave }: { label: string; value: n
                                               onKeyDown={(e) => { if (e.key === "Enter") save(); }} /></label>;
 }
 
+type Spot = { x: number; z: number; y?: number; facing?: number };
+
+/** Something or someone stands elsewhere from the shot after the one chosen. */
+function StoryMove({ shots, start, disabled, onSave }: { shots: string[]; start: Spot; disabled: boolean; onSave: (shot: string, to: Spot, state: string) => void }) {
+  const [shot, setShot] = useState("");
+  const [to, setTo] = useState(start);
+  const [state, setState] = useState("");
+  const fields: [keyof Spot, string, number][] = [["x", "Across (m)", 0.1], ["z", "Depth (m)", 0.1], ...(start.facing === undefined ? [["y", "Off the floor (m)", 0.1]] : [["facing", "Facing (°)", 15]]) as [keyof Spot, string, number][]];
+  return <details><summary>{start.facing === undefined ? tr("It moves during the story") : tr("They move during the story")}</summary>
+    <div className="box-fields" role="group" aria-label={tr("Where to")}>
+      <label className="dim">{tr("After shot")}<select className="text-input" aria-label={tr("After shot")} value={shot} onChange={(e) => setShot(e.target.value)}><option value="">{tr("Choose…")}</option>{shots.map((s) => <option key={s} value={s}>{s}</option>)}</select></label>
+      {fields.map(([k, l, step]) => <Num key={k} label={tr(l)} value={to[k] ?? 0} step={step} disabled={disabled} onSave={(v) => setTo((m) => ({ ...m, [k]: v }))} />)}
+      <label className="dim wide">{tr("How it is then")}<input className="text-input" placeholder={start.facing === undefined ? tr("e.g. on the floor, open") : tr("e.g. holding the basket")} value={state} maxLength={80} onChange={(e) => setState(e.target.value)} /></label></div>
+    <button className="btn sm" disabled={disabled || !shot} onClick={() => onSave(shot, to, state)}>{tr("Save the move")}</button></details>;
+}
+
 /**
  * 3D sets: rooms with real positions and cameras. A shot given one of these cameras has its picture painted from what that camera sees.
  * Everything here is free and local: nothing is sent or generated.
@@ -34,13 +53,13 @@ export function RealSets({ dir, shots, onClose }: { dir: string; shots: string[]
   const [at, setAt] = useState("");
   const first = shots[0] ?? "";      // "the beginning": with no shot named the engine draws the room after every move in the story
   const [view, setView] = useState<RealView | null>(null);
-  const [move, setMove] = useState({ shot: "", x: 0, z: 0, y: 0, state: "" });
+  const [who, setWho] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
 
   const go = useCallback(async (f: () => Promise<void>) => { setErr(""); setBusy(true); try { await f(); } catch (e) { setErr(errorText(e)); } finally { setBusy(false); } }, []);
   const reload = useCallback(async () => { const r = await api.realSets<RealSetList>("list", dir); setList(r.sets); return r.sets; }, [dir]);
-  const show = useCallback((s: RealSet | null) => { setSet(s); setCam(s?.cameras[0]?.id ?? ""); setThing(""); setView(null); }, []);
+  const show = useCallback((s: RealSet | null) => { setSet(s); setCam(s?.cameras[0]?.id ?? ""); setThing(""); setWho(""); setView(null); }, []);
   useEffect(() => { void go(async () => { const all = await reload(); if (all[0]) show(await api.realSets<RealSet>("get", dir, { set: all[0].id })); }); }, [dir, go, reload, show]);
 
   // the picture follows the set, the camera and the shot: drawing is free and takes a moment
@@ -48,7 +67,7 @@ export function RealSets({ dir, shots, onClose }: { dir: string; shots: string[]
   useEffect(() => {
     if (!id || !cam) return;
     let live = true;
-    api.realSets<RealView>("render", dir, { set: id, camera: cam, size: [960, 540], ...(at || first ? { shot: at || first } : {}) }).then((v) => { if (live) setView(v); }).catch((e) => { if (live) setErr(errorText(e)); });
+    api.realSets<RealView>("render", dir, { set: id, camera: cam, people: true, size: [960, 540], ...(at || first ? { shot: at || first } : {}) }).then((v) => { if (live) setView(v); }).catch((e) => { if (live) setErr(errorText(e)); });
     return () => { live = false; };
   }, [dir, id, version, cam, at, first]);
 
@@ -66,7 +85,11 @@ export function RealSets({ dir, shots, onClose }: { dir: string; shots: string[]
   const camera = set?.cameras.find((c) => c.id === cam);
   const things = (set?.models ?? []).filter((m) => !m.wall);
   const picked = things.find((m) => m.id === thing);
-  const named = (mid: string | null | undefined) => set?.models.find((m) => m.id === mid)?.name ?? "";
+  const people = set?.characters ?? [];
+  const person = people.find((p) => p.name === who);
+  const names = [...new Set([...people.map((p) => p.name), ...(set?.cast ?? [])])];
+  const middle = Math.round(Math.max(3, ...(set?.models ?? []).filter((m) => m.wall).map((m) => m.z)) * 6) / 10;      // a little past the middle of the room
+  const named = (e: RealSet["events"][number]) => [...(set?.models ?? []), ...people].find((m) => m.id === (e.model || e.character))?.name ?? "";
   const locked = busy || !!set?.locked;
 
   return (
@@ -95,17 +118,22 @@ export function RealSets({ dir, shots, onClose }: { dir: string; shots: string[]
             <p className="dim">{tr("For a low shot, lower the height. Across is measured from the middle of the room, depth from the front wall.")}</p>
           </section>
           <section aria-label={tr("Things in the room")}>
-            <label className="dim">{tr("Things in the room")}<select className="text-input" value={thing} onChange={(e) => { const m = things.find((x) => x.id === e.target.value); setThing(e.target.value); if (m) setMove({ shot: "", x: m.x, z: m.z, y: m.y, state: "" }); }}>
+            <label className="dim">{tr("Things in the room")}<select className="text-input" value={thing} onChange={(e) => { setThing(e.target.value); }}>
               <option value="">{tr("Choose a thing to move…")}</option>{things.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></label>
             {picked && <>
               <div className="box-fields" role="group" aria-label={tr("Move {name}", { name: picked.name })}>{THING.map(([k, l, step]) => <Num key={`${thing}-${k}`} label={tr(l)} value={tidy(picked[k], step)} step={step} disabled={locked} onSave={(v) => void change("model_set", { id: thing, [k]: v })} />)}</div>
-              <details><summary>{tr("It moves during the story")}</summary>
-                <div className="box-fields" role="group" aria-label={tr("It moves during the story")}>
-                  <label className="dim">{tr("After shot")}<select className="text-input" aria-label={tr("After shot")} value={move.shot} onChange={(e) => setMove({ ...move, shot: e.target.value })}><option value="">{tr("Choose…")}</option>{shots.map((s) => <option key={s} value={s}>{s}</option>)}</select></label>
-                  {([["x", "Across (m)"], ["z", "Depth (m)"], ["y", "Off the floor (m)"]] as const).map(([k, l]) => <Num key={k} label={tr(l)} value={move[k]} step={0.1} disabled={locked} onSave={(v) => setMove((m) => ({ ...m, [k]: v }))} />)}
-                  <label className="dim wide">{tr("How it is then")}<input className="text-input" placeholder={tr("e.g. on the floor, open")} value={move.state} maxLength={80} onChange={(e) => setMove({ ...move, state: e.target.value })} /></label></div>
-                <button className="btn sm" disabled={locked || !move.shot} onClick={() => void change("event_set", { shot: move.shot, model: thing, kind: "move", to: { x: move.x, y: move.y, z: move.z }, state: move.state })}>{tr("Save the move")}</button></details></>}
-            {set.events.length > 0 && <ul className="rs-list">{set.events.map((e) => <li key={e.id} className="rs-row"><span>{tr("After {shot}: {name} moves", { shot: e.shot, name: named(e.model) })}{e.state ? ` (${e.state})` : ""}</span>
+              <StoryMove key={thing} shots={shots} start={{ x: picked.x, z: picked.z, y: picked.y }} disabled={locked} onSave={(shot, to, state) => void change("event_set", { shot, model: thing, kind: "move", to, state })} /></>}
+          </section>
+          <section aria-label={tr("People in the room")}>
+            <label className="dim">{tr("People in the room")}<select className="text-input" value={who} disabled={names.length === 0} onChange={(e) => setWho(e.target.value)}>
+              <option value="">{names.length ? tr("Choose someone…") : tr("Nobody is in this project's shots yet")}</option>{names.map((n) => <option key={n} value={n}>{n}</option>)}</select></label>
+            {who && !person && <button className="btn sm" disabled={locked} onClick={() => void change("character_set", { name: who, x: 0, z: middle })}>{tr("Stand {name} in the room", { name: who })}</button>}
+            {person && <>
+              <div className="box-fields" role="group" aria-label={tr("Move {name}", { name: person.name })}>{PERSON.map(([k, l, step]) => <Num key={`${person.id}-${k}`} label={tr(l)} value={tidy(person[k] ?? TALL, step)} step={step} disabled={locked} onSave={(v) => void change("character_set", { id: person.id, [k]: v })} />)}</div>
+              <p className="dim">{tr("Facing 0 looks toward the front of the room. Here a person is a plain figure; in a picture they are painted as themselves, and only in the shots they are in.")}</p>
+              <StoryMove key={person.id} shots={shots} start={{ x: person.x, z: person.z, facing: person.facing }} disabled={locked} onSave={(shot, to, state) => void change("event_set", { shot, character: person.id, kind: "move", to, state })} />
+              <button className="btn sm ghost" disabled={locked} onClick={() => void change("character_remove", { id: person.id })}>{tr("Take {name} out of the room", { name: person.name })}</button></>}
+            {set.events.length > 0 && <ul className="rs-list">{set.events.map((e) => <li key={e.id} className="rs-row"><span>{tr("After {shot}: {name} moves", { shot: e.shot, name: named(e) })}{e.state ? ` (${e.state})` : ""}</span>
               <button className="btn sm ghost" disabled={locked} aria-label={tr("Remove the move after {shot}", { shot: e.shot })} onClick={() => void change("event_remove", { id: e.id })}>{tr("Remove")}</button></li>)}</ul>}
           </section>
           <section aria-label={tr("Shots")}>

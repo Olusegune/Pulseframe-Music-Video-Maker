@@ -72,6 +72,26 @@ describe("3D sets", () => {
     await waitFor(() => expect(calls("real_sets", "event_set")[0]).toMatchObject({ shot: "S01-01", model: "m1", kind: "move", state: "on the floor" }));
   });
 
+  it("stands someone from the film in the room, sets their height and moves them in the story", async () => {
+    const ada = { id: "wc-1", name: "Ada", x: 0, z: 3.6, facing: 0, height: 1.75 };
+    let here: unknown[] = [];
+    invoke.mockImplementation(async (_cmd: string, a: Args) => { if (a.action === "character_set") here = [{ ...ada, ...(a.data.height ? { height: a.data.height } : {}) }];
+      return a.action === "list" ? { sets } : a.action === "render" ? { file: "v.png", warnings: [], uncovered: 0 } : { ...SET, cast: ["Ada", "Ben"], characters: here, ...(a.action === "character_set" ? { id: "wc-1" } : {}) }; });
+    render(<RealSets dir="/p" shots={["S01-01"]} onClose={() => {}} />);
+    fireEvent.change(await screen.findByRole("combobox", { name: "People in the room" }), { target: { value: "Ada" } });
+    fireEvent.click(screen.getByText("Stand Ada in the room"));
+    const tall = await screen.findByLabelText("How tall (m)");
+    expect(calls("real_sets", "character_set")[0]).toEqual({ set: "ws-1", name: "Ada", x: 0, z: 3.6 });
+    await waitFor(() => expect(tall).toBeEnabled());
+    fireEvent.change(tall, { target: { value: "1.2" } }); fireEvent.blur(tall);
+    await waitFor(() => expect(calls("real_sets", "character_set")[1]).toEqual({ set: "ws-1", id: "wc-1", height: 1.2 }));
+    fireEvent.change(screen.getByLabelText("After shot"), { target: { value: "S01-01" } });
+    await waitFor(() => expect(screen.getByText("Save the move")).toBeEnabled());
+    fireEvent.click(screen.getByText("Save the move"));
+    await waitFor(() => expect(calls("real_sets", "event_set")[0]).toEqual({ set: "ws-1", shot: "S01-01", character: "wc-1", kind: "move", to: { x: 0, z: 3.6, facing: 0 }, state: "" }));
+    expect(calls("real_sets", "render").every((d) => d.people === true)).toBe(true);
+  });
+
   it("gives a shot a camera", async () => {
     render(<RealSets dir="/p" shots={["S01-01"]} onClose={() => {}} />);
     fireEvent.change(await screen.findByLabelText("Camera for S01-01"), { target: { value: "c2" } });

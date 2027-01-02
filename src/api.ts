@@ -242,7 +242,9 @@ export type BoardShot = { earlier?: string[]; id: string; scene: number; heading
   versions: Version[]; references: { id: string; kind: RefKind; name: string; from: string }[] };
 export type RealCamera = { id: string; name: string; x: number; y: number; z: number; yaw: number; pitch: number; fov: number };
 export type RealModel = { id: string; name: string; x: number; y: number; z: number; yaw: number; wall?: boolean };
-export type RealSet = { id: string; name: string; version: number; locked: boolean; cameras: RealCamera[]; models: RealModel[]; events: { id: string; shot: string; model?: string | null; state: string }[];
+/** Someone standing in a set: drawn as a plain figure, painted as themselves in the shots they are in. `facing` 0 is toward the front of the room. */
+export type RealPerson = { id: string; name: string; x: number; z: number; facing: number; height?: number };
+export type RealSet = { id: string; name: string; version: number; locked: boolean; cameras: RealCamera[]; models: RealModel[]; characters?: RealPerson[]; cast?: string[]; events: { id: string; shot: string; model?: string | null; character?: string | null; state: string }[];
   shots: { shot: string; camera: string }[]; can_undo: boolean; can_redo: boolean };
 export type RealSetList = { sets: { id: string; name: string }[] };
 export type RealView = { file: string; warnings: string[]; uncovered: number };
@@ -473,7 +475,7 @@ export const api = {
   providers: <T = ProviderStatus | ProviderStatus["comfyui"]>(action: "status" | "comfy_config" | "comfy_add" | "comfy_remove" | "seedream" | "seedream_auto", data: Record<string, unknown> = {}) =>
     invoke<T>("providers", { action, data }),
   /** 3D sets (setkit/worldlock.py): rooms with positions and cameras, drawn on this computer. Free; nothing is sent or generated. */
-  realSets: <T = RealSet>(action: "list" | "get" | "box_room" | "camera_set" | "camera_remove" | "model_set" | "model_remove" | "event_set" | "event_remove" | "render" | "undo" | "redo" | "set_remove", dir: string, data: Record<string, unknown> = {}) => invoke<T>("real_sets", { dir, action, data }).then((r) => keepSetId(r, data.set)),
+  realSets: <T = RealSet>(action: "list" | "get" | "box_room" | "camera_set" | "camera_remove" | "character_set" | "character_remove" | "model_set" | "model_remove" | "event_set" | "event_remove" | "render" | "undo" | "redo" | "set_remove", dir: string, data: Record<string, unknown> = {}) => invoke<T>("real_sets", { dir, action, data }).then((r) => keepSetId(r, data.set)),
   /** What a 3D set gives one shot (setkit/setview.py). Free and local. */
   setView: (dir: string, action: "status" | "use" | "camera" | "picture", data: Record<string, unknown>) => invoke<SetViewStatus>("set_view", { dir, action, data }),
   library: <T = unknown>(dir: string, action: string, data: Record<string, unknown> = {}) => noteChange("library", action, invoke<T>("library", { dir, action, data })),
