@@ -91,6 +91,19 @@ it("shows one next thing at a time, closes it for this project, and brings it ba
   expect(screen.getByText("Heavy grain")).toBeInTheDocument();
 });
 
+it("tells the person first that their AI agent is waiting for an answer, and again when it suggests something new", async () => {
+  const see = vi.fn();
+  const next = (ids: string[]) => <WhatsNext projectKey="/w" waiting={{ ids, first: "Living room: Ada moves" }} onWaiting={see} look={{ title: "Heavy grain", more: 0 }} />;
+  const view = render(next(["a"]));
+  expect(screen.getByText("Living room: Ada moves")).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "See it" }));
+  expect(see).toHaveBeenCalledOnce();
+  await userEvent.click(screen.getByRole("button", { name: "Close the agent suggestion note" }));
+  expect(screen.getByText("Heavy grain")).toBeInTheDocument();
+  view.rerender(next(["a", "b"]));
+  expect(screen.getByText(/and 1 more/)).toBeInTheDocument();
+});
+
 it("moves through the five approaches with the arrow keys, saves each, and keeps only the latest answer on screen", async () => {
   const scene = (mode: string) => ({ scene: 1, heading: "LIGHT", start: 0, end: 5, mode, auto_mode: "restrained", overridden: mode !== "restrained", dominant: "joy", secondary: "", motivation: "", subtext: "",
     tension: 1, vulnerability: 2, energy: 3, dance: false, intensity: 1, why: ["Reason 1."] });

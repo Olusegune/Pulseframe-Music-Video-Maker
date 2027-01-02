@@ -18,6 +18,11 @@ describe("the one primary action of the Studio's top bar", () => {
     expect(primaryAction({ ...base, next: "video" })).toMatchObject({ id: "render", label: "Render all shots" });
     expect(primaryAction({ ...base, next: "export" })).toMatchObject({ id: "export", label: "Export video" });
   });
+  it("asks for a look at the keyframes already made before it offers to pay for more", () => {
+    expect(primaryAction({ ...base, pending: 2 })).toMatchObject({ id: "approve", label: "Approve 2 keyframes" });
+    expect(primaryAction({ ...base, pending: 1 })!.label).toBe("Approve 1 keyframe");
+    expect(primaryAction({ ...base, next: "video", pending: 2 })!.id).toBe("render");
+  });
   it("counts the shots left to render", () => {
     expect(primaryAction({ ...base, next: "video", toRender: 4 })!.label).toBe("Render 4 shots");
     expect(primaryAction({ ...base, next: "video", toRender: 1, shots: 10 })!.label).toBe("Render 1 shot");

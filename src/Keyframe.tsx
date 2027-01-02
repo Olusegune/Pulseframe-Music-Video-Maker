@@ -51,6 +51,11 @@ export function KeyframePanel({ dir, shot, plan, jobs, keys, director, approved,
   const busy = stills.some((j) => ACTIVE_STATES.includes(j.state));
   const [picked, setPicked] = useState<string | null>(null);
   const [lightbox, setLightbox] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const checkAgain = async (id: string) => {
+    setChecking(true); setError("");
+    try { const c = await api.checkStill(dir, id); onJobs(jobs.map((j) => (j.id === id ? { ...j, still_check: c } : j))); } catch (e) { setError(errorText(e)); } finally { setChecking(false); }
+  };
   const [compare, setCompare] = useState(false);
   useEffect(() => { setPicked(null); setLightbox(false); setCompare(false); setPins({}); setFix(""); }, [shot.id]);
   // show the chosen version; otherwise the approved one; otherwise the newest finished
@@ -111,7 +116,10 @@ export function KeyframePanel({ dir, shot, plan, jobs, keys, director, approved,
           </button>}
           {shownJob!.still_check && checkNotes(shownJob!.still_check).details.length > 0 && <div className="kf-check-detail"><I.Alert size={13} />
             <span>{checkNotes(shownJob!.still_check).state === "look" ? tr("Worth a look before animating: ") : ""}{checkNotes(shownJob!.still_check).details.join(" ")}</span></div>}
+          {hasKey && !busy && shownJob!.still_check?.ok === false && shownJob!.still_check.fix && <button className="link kf-again"
+            onClick={() => { setFix(shownJob!.still_check!.fix!.slice(0, 400)); setConfirm(true); }}>{tr("Make again with this correction…")}</button>}
           <div className="kf-hero-actions">
+            {!busy && <button className="link" disabled={checking} onClick={() => void checkAgain(shownJob!.id)} title={tr("Have the AI brain look at this picture again, and compare it with the shot's 3D set if it has one. No new picture is made")}>{checking ? tr("Checking…") : tr("Check again")}</button>}
             <span className="dim num kf-meta">{shownJob!.model.split("/").slice(-2).join("/")}</span>
             {canCompare && <button className="link" aria-pressed={compare} onClick={() => setCompare(!compare)}
                 title={tr("Slide between the keyframe in use and this version. Nothing changes until you press Use this keyframe")}>{compare ? tr("Back to this version") : tr("Compare with the one in use")}</button>}

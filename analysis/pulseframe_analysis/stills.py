@@ -11,6 +11,7 @@ import json
 import os
 
 from .anatomy import LOOK_FOR, with_fix
+from .setkit.setcheck import only_set
 
 CHECK_SCHEMA = {
     "type": "object", "additionalProperties": False, "required": ["ok", "problems", "fix"],
@@ -77,11 +78,17 @@ def check(d: str, job: dict) -> dict:
                     "description": shot.get("visual_prompt") or " ".join(shot.get("beats", [])),
                     "performers": shot.get("performers", []), "framing": shot.get("framing"), "lens": shot.get("lens"),
                     "look": resolve_look(project, (scene or {}).get("number"), job["shot_id"])["prompt"][:300]}, ensure_ascii=False)}]   # the SHOT's look: judging a low-poly shot against the film's live-action look failed it, and its fix asked for live-action
+    from .setkit import setcheck
+    place = setcheck.against(d, job)                   # painted from a 3D set: compared with it too
+    if place:
+        content += [{"type": "input_text", "text": "The 3D set from the same camera. Compare the keyframe with it for: " + json.dumps(setcheck.names(place), ensure_ascii=False)},
+                    {"type": "input_image", "image_url": f"data:image/jpeg;base64,{_image(place['file'], 1024)}"}]
     c = brain()
     model = resolve_model(c, DEFAULT_MODEL, vision=True)
-    r = c.responses.create(model=model, input=[{"role": "system", "content": SYSTEM}, {"role": "user", "content": content}],
-                           text={"format": {"type": "json_schema", "name": "still_check", "schema": CHECK_SCHEMA, "strict": True}})
-    return settle(json.loads(r.output_text), model)
+    r = c.responses.create(model=model, input=[{"role": "system", "content": SYSTEM + ("\n\n" + setcheck.ASK if place else "")}, {"role": "user", "content": content}],
+                           text={"format": {"type": "json_schema", "name": "still_check", "schema": setcheck.schema(CHECK_SCHEMA, place) if place else CHECK_SCHEMA, "strict": True}})
+    out = json.loads(r.output_text)
+    return settle(setcheck.judge(out, place) if place else out, model)
 
 
 def settle(out: dict, model: str = "") -> dict:
@@ -103,6 +110,24 @@ def can_check() -> bool:
     from .llm import config
     b = config()
     return bool(os.environ.get("PULSEFRAME_OPENAI_KEY")) if b["provider"] == "openai" else bool(b["vision_model"])
+
+
+def check_again(d: str, job_id: str) -> dict:
+    """Check a finished keyframe now, because someone asked: after the set or the shot changed, or for one made before this check could do as much. It never makes another picture."""
+    from .director import openai_error
+    from .render import Store
+    store = Store(d)
+    job = next((j for j in store.jobs if j["id"] == job_id and j.get("kind") == "image" and j.get("output")), None)
+    if not job or job.get("state") != "ready":
+        raise SystemExit("That keyframe isn't finished, so there is nothing to check.")
+    if not can_check():
+        raise SystemExit("Checking a picture needs an AI brain that can see pictures. Choose one in Settings.")
+    try:
+        res = check(d, job)
+    except Exception as e:
+        raise SystemExit(openai_error(e)) from None
+    store.update(job, still_check=res)
+    return res
 
 
 def after_still(d: str, store, job: dict) -> None:
@@ -127,6 +152,9 @@ def after_still(d: str, store, job: dict) -> None:
     store.update(job, still_check=res)
     if res["ok"] or job.get("remake_of") or job.get("hand_fix"):
         return
+    if only_set(res["problems"]):      # a second picture is billed, and this comparison is new: it says what is wrong, and the filmmaker decides
+        emit(event="progress", stage=f"keyframe {job['shot_id']} doesn't match its 3D set; not re-made by itself")
+        return
     if (_read(os.path.join(d, "project.json"), {}) or {}).get("keyframe_remake") == "off":   # the filmmaker pays for a second still only when they ask
         emit(event="progress", stage=f"keyframe {job['shot_id']} failed its check; not re-made (switched off for this project)")
         return
@@ -142,3 +170,19 @@ def after_still(d: str, store, job: dict) -> None:
     for m in made:   # the runner's store picks the new job up on this save (merge)
         store.update(m, remake_of=job["id"], **({"swap_in": job["swap_in"]} if job.get("swap_in") else {}))   # a re-made keyframe that was itself a swap stays one
     emit(event="progress", stage=f"re-making keyframe {job['shot_id']}: {', '.join(sorted(kinds))}")
+
+
+def main(argv: list[str]) -> int:
+    """python -m pulseframe_analysis.stills <project> <job id>: check one finished keyframe again."""
+    from .render import emit
+    try:
+        emit(event="result", data=check_again(os.path.abspath(argv[0]), argv[1]))
+        return 0
+    except SystemExit as e:
+        emit(event="error", message=str(e))
+        return 1
+
+
+if __name__ == "__main__":
+    import sys
+    sys.exit(main(sys.argv[1:]))

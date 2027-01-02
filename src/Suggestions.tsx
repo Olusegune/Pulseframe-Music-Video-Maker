@@ -1,6 +1,8 @@
 import { t } from "./i18n";
 import { useCallback, useEffect, useState } from "react";
 import { api, errorText, type AgentProposal } from "./api";
+import { SuggestedSet } from "./SetAsk";
+import "./setplan.css";
 import { MODE_LABEL, type FitMode } from "./takeWindowMath";
 
 /** What a proposal would do, in a sentence the filmmaker can answer yes or no to. */
@@ -76,6 +78,7 @@ export function SuggestionCard({ p, s, dir, onReview }: { p: AgentProposal; s: S
   const picture = dir ? waitingPicture(p) : null;
   return (
     <div className="tw-row ag-row">
+      {dir && p.tool === "arrange_set" && <SuggestedSet dir={dir} set={String((p.args as { set?: unknown }).set ?? "")} steps={(p.args as { steps?: unknown }).steps ?? []} preview={(data) => api.realSets<{ view?: { file: string } }>("preview", dir, data)} />}
       {picture && <img className="ag-picture" src={api.mediaUrl(`${dir}/${picture}`)} alt={t("The picture this suggestion uses")} />}
       <div><b>{proposalText(p)}</b>{p.reason && <div className="dim">{p.reason}</div>}<div className="dim">{t("from")}{" "}{p.actor === "chat" ? t("this assistant") : p.actor}</div></div>
       <button className="btn small" disabled={!!s.busy} onClick={() => s.answer(p, "reject")}>{t("Not now")}</button>
