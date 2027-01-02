@@ -1,12 +1,12 @@
 # Handover: continuing on another PC
 
-Updated 2027-01-01, after PULSEFRAME 1.149.0 and FilmCrafter 0.78.0.
+Updated 2027-01-01, after PULSEFRAME 1.150.0 and FilmCrafter 0.79.0.
 
 ## Where things stand
 | App | Latest release | Code to work from |
 |---|---|---|
-| PULSEFRAME | 1.149.0 (3D sets; the master picture for a place came in 1.148.0) | `main` |
-| FilmCrafter | 0.78.0 (truer set views, set code shared with PULSEFRAME) | `main` |
+| PULSEFRAME | 1.150.0 (people in 3D sets, sets you can talk to and drag, one next step for people and agents) | `main` |
+| FilmCrafter | 0.79.0 (the same set features) | `main` |
 | Greenroom | 0.22.0 (Light mode) | `feat/agent-studio-presets`, not `main` |
 
 - All three are published for Windows, and installed copies are offered the update. Each release page says whether its Mac files are there yet.
