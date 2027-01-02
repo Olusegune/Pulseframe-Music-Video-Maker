@@ -1,8 +1,8 @@
 {
-  "version": "1.149.0",
+  "version": "1.150.0",
   "date": "1 Jan 2027",
   "notes": [
-    "3D sets: make a simple room, place cameras in it, and a shot is painted from what its camera sees.",
-    "Fixed: now and then a save waited 20 seconds and was refused."
+    "3D sets: say what you want or drag it on the plan, and stand people from your film in the room.",
+    "Keyframes already made are approved before you pay for more, and suggestions from an AI agent are easy to see."
   ]
 }

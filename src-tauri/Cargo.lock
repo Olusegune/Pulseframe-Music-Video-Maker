@@ -2826,7 +2826,7 @@ dependencies = [
 
 [[package]]
 name = "pulseframe"
-version = "1.149.0"
+version = "1.150.0"
 dependencies = [
  "getrandom 0.3.4",
  "keyring",
