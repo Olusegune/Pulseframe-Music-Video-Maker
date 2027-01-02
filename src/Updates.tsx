@@ -1,5 +1,6 @@
 import { t as tr } from "./i18n";
 import { useCallback, useEffect, useState } from "react";
+import { getVersion } from "@tauri-apps/api/app";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { api, errorText, type UpdateInfo } from "./api";
 import { Sheet } from "./Sheet";
@@ -9,6 +10,7 @@ const AUTO = "pf-auto-update", LAST = "pf-update-last", FOUND = "pf-update-found
 const DAY = 24 * 3600 * 1000;
 const get = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 const put = (k: string, v: string | null) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* optional */ } };
+const savedUpdate = (): UpdateInfo | null => { try { const v = JSON.parse(get(FOUND) || "null"); return v && v.status === "update" ? v : null; } catch { return null; } };
 export const autoChecks = () => get(AUTO) !== "0";      // on unless switched off
 
 /** What a check found, in words. Pure, so it can be tested. */
@@ -71,13 +73,21 @@ export function UpdateRow() {
 
 /** Home: a small amber pill when a newer version is known (from the daily check, if it is switched on, or a check made in Settings). */
 export function UpdatePill() {
-  const [u, setU] = useState<UpdateInfo | null>(() => { try { const v = JSON.parse(get(FOUND) || "null"); return v && v.status === "update" ? v : null; } catch { return null; } });
+  const [u, setU] = useState<UpdateInfo | null>(null);
   const [asking, setAsking] = useState(false);
   useEffect(() => {
-    if (!autoChecks()) return;
-    const last = Number(get(LAST)) || 0;
-    if (Date.now() - last < DAY) return;
-    api.checkUpdate().then((r) => { put(LAST, String(Date.now())); put(FOUND, r.status === "update" ? JSON.stringify(r) : null); setU(r.status === "update" ? r : null); }).catch(() => {});
+    let live = true;
+    void (async () => {
+      const saved = savedUpdate();
+      const running = saved ? await getVersion().catch(() => saved.current) : "";
+      if (saved && saved.current !== running) { put(FOUND, null); put(LAST, null); }      // found by an earlier version: this one may be that update, so look again
+      else if (live) setU(saved);
+      if (!live || !autoChecks() || Date.now() - (Number(get(LAST)) || 0) < DAY) return;
+      const r = await api.checkUpdate();
+      put(LAST, String(Date.now())); put(FOUND, r.status === "update" ? JSON.stringify(r) : null);
+      if (live) setU(r.status === "update" ? r : null);
+    })().catch(() => { /* no answer: nothing to say */ });
+    return () => { live = false; };
   }, []);
   if (!u) return null;
   return (<>
