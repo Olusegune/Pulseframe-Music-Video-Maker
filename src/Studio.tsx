@@ -64,6 +64,7 @@ import { PerformanceDirectorSheet } from "./PerformanceDirector";
 import { PresetLibrarySheet } from "./PresetLibrary";
 import { RouteChip, RoutingSheet, useRouting } from "./Routing";
 import { GoldenStrip, goldenSteps } from "./GoldenStrip";
+import { proposalText, useSuggestions } from "./Suggestions";
 import { WhatsNext } from "./WhatsNext";
 import { primaryAction } from "./primaryAction";
 import { phaseOf, railGroups, type ToolId } from "./railTools";
@@ -676,10 +677,11 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
     cleanup: { icon: <I.Trash />, label: tr("Clean up"), onClick: () => setCleanOpen(true) },
   };
   // the top bar has one orange button: the next step on the way from song to film. Everything else is in the Actions menu.
-  const primary = primaryAction({ hasPlan: !!plan, directed: !!project.directed, described: shots.filter(described).length, next: nextStep, canRender: !!(keys.fal || keys.kie), toRender: toRender.length, shots: shots.length });
+  const primary = primaryAction({ hasPlan: !!plan, directed: !!project.directed, described: shots.filter(described).length, next: nextStep, pending: Object.keys(pendingKf).length, canRender: !!(keys.fal || keys.kie), toRender: toRender.length, shots: shots.length });
   const runPrimary = () => {
     switch (primary?.id) {
       case "direct": directVideo(); break;
+      case "approve": setApprovingKf(true); break;
       case "keyframes": setSelectAll(true); setSelecting(true); break;
       case "render": setConfirmAll(true); break;
       case "setup": onSettings(); break;
@@ -707,8 +709,10 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
     else if (step === "video") open((shots.find((x) => (keyframes[planName] ?? {})[x.id] && takes.get(x.id)?.state !== "ready") ?? shots[0])?.id, "video");
   };
   const upNext = goldenSteps(goldenIn).next;
+  const suggested = (useSuggestions(project.dir).list ?? []).filter((p) => p.status === "pending");
   // one place for what to do next: at the top of the assistant while it is open, otherwise above the player
   const whatsNext = plan && <WhatsNext projectKey={project.dir}
+    waiting={suggested.length && !assistOpen ? { ids: suggested.map((p) => p.id), first: proposalText(suggested[0]) } : null} onWaiting={() => setAgentOpen(true)}
     test={upNext?.id === "video" && upNext.done === 0 ? testPick : null} onOpenTest={(id) => goStep(`test:${id}`)} onTest={keys.fal || keys.kie ? () => setTesting(true) : undefined}
     look={lookFound} onLook={() => { setSelectAll(true); setSelecting(true); }}
     tip={guideTip} onPrepare={() => { setPrepareFirst(true); setCheckOpen(true); }}

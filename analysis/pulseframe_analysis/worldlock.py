@@ -3,7 +3,7 @@ import sys
 
 from .setkit import worldlock as _shared
 
-READS = ("list", "get", "render", "check", "check_move", "collisions", "occupancy", "views3d", "versions")
+READS = ("list", "get", "render", "check", "check_move", "collisions", "occupancy", "views3d", "versions", "preview", "ask")
 
 
 def main(argv: list[str]) -> int:

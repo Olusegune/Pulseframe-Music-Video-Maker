@@ -3,6 +3,8 @@ import { useState } from "react";
 import * as I from "./icons";
 
 export type NextInput = {
+  /** What an AI agent has suggested and nobody has answered: it works outside this window, so this is where the person hears of it. */
+  waiting?: { ids: string[]; first: string } | null; onWaiting?: () => void;
   /** One shot to try before rendering them all (only given while no video exists yet). */
   test?: { id: string; why: string[] } | null; onOpenTest?: (id: string) => void; onTest?: () => void;
   look?: { title: string; more: number } | null; onLook?: () => void;
@@ -14,10 +16,10 @@ function readClosed(store: string): string[] {
 }
 
 /**
- * What's next, one thing at a time: first the one-shot test (it can save the most money), then what the look check found (cheaper to fix before the videos), then the next free step.
+ * What's next, one thing at a time: first an agent's suggestion that waits for an answer, then the one-shot test (it can save the most money), then what the look check found (cheaper to fix before the videos), then the next free step.
  * Closing one shows the one after it. A closed note stays closed for this project until what it says changes.
  */
-export function WhatsNext({ projectKey = "", test, onOpenTest, onTest, look, onLook, tip, onTip, onPrepare }: NextInput & { projectKey?: string }) {
+export function WhatsNext({ projectKey = "", waiting, onWaiting, test, onOpenTest, onTest, look, onLook, tip, onTip, onPrepare }: NextInput & { projectKey?: string }) {
   const store = `pf-closed-notes:${projectKey}`;
   const [closed, setClosed] = useState<{ store: string; notes: string[] }>({ store: "", notes: [] });
   const notes: string[] = closed.store === store ? closed.notes : readClosed(store);
@@ -27,6 +29,9 @@ export function WhatsNext({ projectKey = "", test, onOpenTest, onTest, look, onL
     setClosed({ store, notes: all });
   };
   const items = [
+    waiting && waiting.ids.length > 0 && { key: `waiting:${waiting.ids.join(",")}`, name: t("agent suggestion"), cls: "g-look", icon: <I.Sparkle size={13} />,
+      body: <span>{t("Your AI agent suggests:")}{" "}<b>{waiting.first}</b>{waiting.ids.length > 1 ? t(" (and {more} more)", { more: waiting.ids.length - 1 }) : ""}{t(". Nothing changes until you say yes.")}</span>,
+      actions: onWaiting && <button className="btn small" onClick={onWaiting}>{t("See it")}</button> },
     test && { key: `test:${test.id}`, name: "one-shot test", cls: "g-one", icon: <I.Clapper size={13} />,
       body: <span>{t("Before you render everything,")}{" "}<b>{t("test one shot")}</b>: <b>{test.id}</b>{test.why.length ? t(" has {n}", { n: test.why.join(", ") }) : ""}{t(". If it looks right, render the rest.")}</span>,
       actions: <>{onOpenTest && <button className="btn small" onClick={() => onOpenTest(test.id)}>{t("Open {id}", { id: test.id })}</button>}

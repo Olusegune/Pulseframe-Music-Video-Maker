@@ -23,6 +23,7 @@ Rules that are built in, not left to the agent's good behaviour:
 from __future__ import annotations
 
 import argparse
+import base64
 import contextlib
 import hashlib
 import hmac
@@ -401,6 +402,8 @@ def says(d: str, p: dict) -> str | None:
         return f"Add this picture to {who}" if a.get("how") == "add" else f"Use this picture as {who}'s picture"
     if name == "new_asset_from_picture":
         return f"New {str(a.get('kind'))[:20]} from this picture, called {str(a.get('name'))[:80]}"
+    if name == "arrange_set":
+        return _agent_sets.says(d, a, p.get("status") == "pending")
     if name == "edit_my_film":
         part = f" (scene {a['scene']})" if isinstance(a.get("scene"), int) else ""
         return f"Edit the film{part} in a {str(a.get('style'))[:20]} style: review the changes, keep the ones you like"
@@ -631,7 +634,7 @@ def _involved(args: dict) -> list[str]:
     return [i for i in ids if isinstance(i, str)]
 
 
-def _revision(d: str, ids: list[str]) -> str:
+def _revision(d: str, ids: list[str], sid: str | None = None) -> str:
     """A fingerprint of the settings of these shots: a proposal is only applied if it is still the same when the filmmaker says yes."""
     parts = {}
     for name in ("timeline.json", "coverage.json"):          # the timeline and the coverage plan: a proposal about them is stale once either has been edited
@@ -639,6 +642,9 @@ def _revision(d: str, ids: list[str]) -> str:
     for name in ("shots.json", "compose.json"):             # the settings an agent's tools change
         st = _read(os.path.join(d, name), {}) or {}
         parts[name] = {i: st.get(i, {}) for i in sorted(set(ids))} if isinstance(st, dict) else {}
+    if sid:                                                  # a 3D set: any change to it counts
+        from .setkit import worldlock
+        parts["set"] = next((s["version"] for s in worldlock.list_sets(d)["sets"] if s["id"] == sid), None)
     return hashlib.sha1(json.dumps(parts, sort_keys=True).encode(), usedforsecurity=False).hexdigest()[:16]
 
 
@@ -668,6 +674,10 @@ from . import agent_timeline as _agent_timeline   # noqa: E402  (B-roll, timelin
 _agent_timeline.register(tool, ToolError)
 from . import agent_ledger as _agent_ledger   # noqa: E402  (the production agreement and the budget room)
 _agent_ledger.register(tool, ToolError)
+from . import agent_sets as _agent_sets   # noqa: E402  (3D sets)
+_agent_sets.register(tool, ToolError)
+from . import agent_path as _agent_path   # noqa: E402  (where the video is and what comes next)
+_agent_path.register(tool, lambda d: [p.get("says") or p["tool"].replace("_", " ") + (f": {p['reason']}" if p.get("reason") else "") for p in shown_proposals(d) if p.get("status") == "pending"])
 
 
 def call(d: str, name: str, args: dict | None, mode: str = "propose", who: str = "agent") -> dict:
@@ -710,12 +720,17 @@ def _propose(d: str, name: str, args: dict, who: str) -> dict:
             raise ToolError("There are too many proposals waiting. Ask the filmmaker to review them first.")
         ids = _known(d, _involved(args)) if _involved(args) else []
         extra = {}
+        if name == "arrange_set":                            # tried out now, so the agent hears at once what can't be done
+            try:
+                _agent_sets.try_out(d, args)
+            except SystemExit as e:
+                raise ToolError(str(e)) from None
         if TOOLS[name]["tier"] == "spend":
             if len([x for x in pend if x["status"] == "pending" and TOOLS.get(x["tool"], {}).get("tier") == "spend"]) >= MAX_PENDING_SPEND:
                 raise ToolError("Renders are already waiting for the filmmaker's answer. Wait for it before asking for more.")
             extra = {"cost": _price(d, args)}
         p = {"id": uuid.uuid4().hex[:10], "tool": name, "args": args, "reason": str(args.get("reason", ""))[:400], "actor": who, "created": int(time.time()),
-             "status": "pending", "base": _revision(d, ids), "shots": ids, **extra}
+             "status": "pending", "base": _revision(d, ids, args.get("set")), "shots": ids, **extra}
         _write(_ppath(d), (pend + [p])[-500:])
     msg = "Not applied. The filmmaker must apply this proposal (PULSEFRAME > Agent suggestions, or the apply command)."
     if extra:
@@ -733,10 +748,10 @@ def apply_proposal(d: str, pid: str) -> dict:
             raise ToolError("There is no such proposal.")
         if p["status"] != "pending":
             raise ToolError(f"That proposal was already {p['status']}.")
-        if _revision(d, p.get("shots") or []) != p.get("base"):
+        if _revision(d, p.get("shots") or [], p["args"].get("set") if isinstance(p.get("args"), dict) else None) != p.get("base"):
             p["status"] = "stale"
             _write(_ppath(d), pend)
-            raise ToolError("The shots changed after this was proposed, so it was not applied. Ask the agent to look again.")
+            raise ToolError(f"The {'set' if p.get('tool') == 'arrange_set' else 'shots'} changed after this was proposed, so it was not applied. Ask the agent to look again.")
         who = p["actor"] if ACTOR.fullmatch(str(p.get("actor", ""))) else "agent"
         if p.get("tool") not in TOOLS or not isinstance(p.get("args"), dict):          # the file is part of the project, and a project can come from someone else
             raise ToolError("That proposal is damaged, so it was not applied.")
@@ -773,6 +788,15 @@ def tools_list(exclude: tuple = ()) -> list[dict]:
             for t in TOOLS.values() if t["name"] not in exclude and t["name"] not in PICTURE_TOOLS]
 
 
+def _picture(d: str, name, res) -> list[dict]:
+    """The picture get_set_picture just drew, for the agent to look at. Only ever that one: the file that tool writes."""
+    if name != "get_set_picture":
+        return []
+    from .setkit import common
+    with open(common.inside(d, res["picture"]), "rb") as f:
+        return [{"type": "image", "data": base64.b64encode(f.read()).decode(), "mimeType": "image/png"}]
+
+
 def handle(d: str, msg: dict, mode: str, who: str, exclude: tuple = (), quiet: bool = False) -> dict | None:
     """One MCP message in, the reply out (None for a notification). `exclude`: tools not offered on this transport. `quiet`: a failure says only what kind it was (no paths or details)."""
     mid, method = msg.get("id"), msg.get("method")
@@ -784,7 +808,7 @@ def handle(d: str, msg: dict, mode: str, who: str, exclude: tuple = (), quiet: b
         want = (msg.get("params") or {}).get("protocolVersion")
         return ok({"protocolVersion": want if want in PROTOCOLS else PROTOCOL, "capabilities": {"tools": {}},
                    "serverInfo": {"name": "pulseframe", "version": "1"},
-                   "instructions": f"You are working on one PULSEFRAME music-video project as '{who}'. Mode: {mode}. "
+                   "instructions": f"You are working on one PULSEFRAME music-video project as '{who}'. Mode: {mode}. Call whats_next first. "
                                    + ("Changes are filed as proposals for the filmmaker to apply." if mode == "propose" else "Changes apply at once and are one undoable step each.")})
     if method == "ping":
         return ok({})
@@ -796,7 +820,7 @@ def handle(d: str, msg: dict, mode: str, who: str, exclude: tuple = (), quiet: b
             if p.get("name") in exclude or p.get("name") in PICTURE_TOOLS:
                 raise ToolError("That tool is not offered over this connection.")
             res = call(d, p.get("name", ""), p.get("arguments"), mode, who)
-            return ok({"content": [{"type": "text", "text": json.dumps(res, ensure_ascii=False)}], "isError": False})
+            return ok({"content": [{"type": "text", "text": json.dumps(res, ensure_ascii=False)}, *_picture(d, p.get("name"), res)], "isError": False})
         except ToolError as e:
             return ok({"content": [{"type": "text", "text": str(e)}], "isError": True})
         except Exception as e:                                       # noqa: BLE001  a tool's own failure is reported to the agent, never raised through the protocol

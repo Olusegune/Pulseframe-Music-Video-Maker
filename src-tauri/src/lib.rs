@@ -1210,16 +1210,29 @@ async fn library(app: AppHandle, dir: String, action: String, data: Option<Value
     }).await.map_err(err)?
 }
 
-/// 3D sets (pulseframe_analysis.worldlock): rooms with positions and cameras. Free and local: no key is given to the engine, nothing is sent or generated. Only actions that take no file path are offered.
+/// 3D sets (pulseframe_analysis.worldlock): rooms with positions and cameras. Free and local, except `ask`: that sends one typed sentence and the set in words to the AI brain and gets back changes to look at. Only actions that take no file path are offered.
 #[tauri::command]
 async fn real_sets(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
-    const ACTIONS: [&str; 15] = ["list", "get", "box_room", "camera_set", "camera_remove", "character_set", "character_remove", "model_set", "model_remove", "event_set", "event_remove", "render", "undo", "redo", "set_remove"];
+    const ACTIONS: [&str; 18] = ["list", "get", "box_room", "camera_set", "camera_remove", "character_set", "character_remove", "model_set", "model_remove", "event_set", "event_remove", "render", "undo", "redo", "set_remove", "arrange", "preview", "ask"];
     if !ACTIONS.contains(&action.as_str()) {
         return Err("Unknown action.".into());
     }
     let d = project_dir(&dir)?.to_string_lossy().to_string();
+    let env = if action == "ask" { openai_env()? } else { vec![] };      // only a sentence goes to the AI brain; everything else is free and local
     let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.worldlock".into(), action, d, "--data".into(), data.to_string()];
-    tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "real_sets", &args, &[])).await.map_err(err)?
+    tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "real_sets", &args, &env)).await.map_err(err)?
+}
+
+/// Look at one finished keyframe again with the AI brain (pulseframe_analysis.stills): what is wrong with it, and whether it matches the shot's 3D set. Sends that picture to the brain; makes no new picture.
+#[tauri::command]
+async fn check_still(app: AppHandle, dir: String, job: String) -> Result<Value, String> {
+    if job.is_empty() || job.len() > 64 || !job.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
+        return Err("Unknown picture.".into());
+    }
+    let d = project_dir(&dir)?.to_string_lossy().to_string();
+    let env = openai_env()?;
+    let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.stills".into(), d, job];
+    tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "check_still", &args, &env)).await.map_err(err)?
 }
 
 /// What a 3D set gives one shot (pulseframe_analysis.setview): status | use | camera | picture. Free and local: it draws the set into the project's cache.
@@ -3585,7 +3598,7 @@ pub fn run() {
             analyze_project, direct_project, ensure_renderer, render_catalog, model_manifest, render_preview,
             queue_render, confirm_spend, spend_plan, resolve_job, export_project, list_styles, set_look, app_ready, render_estimate,
             save_project, save_project_as, backups, frames, show, voices, is_show, launch_path, engine_status, setup_engine, engine_setup_size, set_project_settings, import_reference, set_keyframe, add_reference, remove_reference,
-            creative_directions, write_treatment, director_command, undo_command, library, real_sets, set_view, parse_action, providers,
+            creative_directions, write_treatment, director_command, undo_command, library, real_sets, set_view, check_still, parse_action, providers,
             watch_film, rendering, restyle, rerender, editor_bridge, enhance_advice, ai_governance, onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, preview_script, choreography, lighting, ai_brain, budget, diagnostics, media, continuity, performance, routing, local_models, supervisor, direction_library, recents, hidden_count, pack_project, pack_size, open_pulse, recover_project, import_video, import_video_make, directors_cut, golden, lipsync_check, review_backlog, comfy_setup, comfy_install, compose, overnight, producer, refgen, spoken, overlays, captions, director_audit, songgen, fonts, editor_export, camera, producer_plan, check_update, install_update, title_card, cleanup, custom_frame, layer_kit, colour_match, grading, editing, motion, keyframe_check, shot_sound, acting, performance_director, presets, dance, track, upscale, proof, shot_history, retry_cheaper, keyframe_set, hand_fix, nb3_tools, fit, guardian, agent, agent_connect, checkup, moves, singers, discover, guide, make_sample, integrity, direction, stylebible, lookcheck, director_style, director_chat, instruments, advisor, pacing, edit_pass, timeline, production_ledger, production_run, autonomy, versions, directors_review, sound_lanes, cast_board, previs
         ])
         .run(tauri::generate_context!())

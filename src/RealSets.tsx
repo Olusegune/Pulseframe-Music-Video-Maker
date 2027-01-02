@@ -2,6 +2,8 @@ import { t as tr } from "./i18n";
 import { useCallback, useEffect, useState } from "react";
 import { api, errorText, type RealCamera, type RealModel, type RealPerson, type RealSet, type RealSetList, type RealView } from "./api";
 import { BoxRoom } from "./BoxRoom";
+import { SetAsk, type SetPreview } from "./SetAsk";
+import { planItems, planRoom, SetPlan, type PlanItem } from "./SetPlan";
 import { Sheet } from "./Sheet";
 import * as I from "./icons";
 import "./sets.css";
@@ -56,10 +58,12 @@ export function RealSets({ dir, shots, onClose }: { dir: string; shots: string[]
   const [who, setWho] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const [look, setLook] = useState<SetPreview<RealSet> | null>(null);      // a change that was asked for, being looked at
+  const [inside, setInside] = useState<{ name: string; other: string }[]>([]);
 
   const go = useCallback(async (f: () => Promise<void>) => { setErr(""); setBusy(true); try { await f(); } catch (e) { setErr(errorText(e)); } finally { setBusy(false); } }, []);
   const reload = useCallback(async () => { const r = await api.realSets<RealSetList>("list", dir); setList(r.sets); return r.sets; }, [dir]);
-  const show = useCallback((s: RealSet | null) => { setSet(s); setCam(s?.cameras[0]?.id ?? ""); setThing(""); setWho(""); setView(null); }, []);
+  const show = useCallback((s: RealSet | null) => { setSet(s); setCam(s?.cameras[0]?.id ?? ""); setThing(""); setWho(""); setView(null); setLook(null); setInside([]); }, []);
   useEffect(() => { void go(async () => { const all = await reload(); if (all[0]) show(await api.realSets<RealSet>("get", dir, { set: all[0].id })); }); }, [dir, go, reload, show]);
 
   // the picture follows the set, the camera and the shot: drawing is free and takes a moment
@@ -82,6 +86,17 @@ export function RealSets({ dir, shots, onClose }: { dir: string; shots: string[]
     setSet(await api.realSets<RealSet>("get", dir, { set: set.id }));
     window.dispatchEvent(new Event("pf-media-changed"));
   });
+  const arrange = async (steps: Record<string, unknown>[], version?: number) => {
+    if (!set) return;
+    setErr(""); setBusy(true);
+    try {
+      const next = await api.realSets<RealSet & { inside?: { name: string; other: string }[] }>("arrange", dir, { set: set.id, steps, ...(version ? { version } : {}) });
+      setSet(next); setInside(next.inside ?? []);
+      window.dispatchEvent(new Event("pf-media-changed"));
+    } finally { setBusy(false); }
+  };
+  const put = (i: PlanItem, to: { x: number; z: number } | { turn: number }) => arrange([{ do: "put", what: i.id, ...to }]).catch((e) => setErr(errorText(e)));
+  const pick = (i: PlanItem) => { if (i.kind === "camera") setCam(i.id); else if (i.kind === "person") { setWho(i.name); setThing(""); } else { setThing(i.id); setWho(""); } };
   const camera = set?.cameras.find((c) => c.id === cam);
   const things = (set?.models ?? []).filter((m) => !m.wall);
   const picked = things.find((m) => m.id === thing);
@@ -95,7 +110,7 @@ export function RealSets({ dir, shots, onClose }: { dir: string; shots: string[]
   return (
     <Sheet onDismiss={onClose} label={tr("3D sets")} className="real-sets">
       <div className="as-top"><I.Cube size={22} /><h2>{tr("3D sets")}</h2><div style={{ flex: 1 }} /><button className="icon-btn" onClick={onClose} aria-label={tr("Close")}><I.Close size={18} /></button></div>
-      <p className="dim">{tr("A room with real positions and cameras. Give a shot one of its cameras and its picture is painted from what that camera sees, so things stay where you put them. Free: nothing is sent or made here.")}</p>
+      <p className="dim">{tr("A room with real positions and cameras. Give a shot one of its cameras and its picture is painted from what that camera sees, so things stay where you put them. Moving things is free and stays on this computer.")}</p>
       {err && <p className="error-text" role="alert">{err}</p>}
       {list === null ? (!err && <p className="dim">{tr("Loading…")}</p>) : <>
         {list.length > 0 && <div className="rs-row">
@@ -105,6 +120,9 @@ export function RealSets({ dir, shots, onClose }: { dir: string; shots: string[]
           <button className="btn sm ghost" disabled={locked || !set?.can_redo} onClick={() => void change("redo")}>{tr("Redo")}</button></div>}
         <BoxRoom dir={dir} disabled={busy} open={list.length === 0} onMade={(s) => { show(s); void go(async () => { await reload(); }); window.dispatchEvent(new Event("pf-media-changed")); }} />
         {set && <div className="rs-body">
+          <SetAsk<RealSet> dir={dir} disabled={locked} example={names.length ? tr("e.g. put {name} by the door, facing the camera", { name: names[0] }) : tr("e.g. move the table to the left, and lower the camera")} onLook={setLook}
+                  ask={(words) => api.realSets<SetPreview<RealSet>>("ask", dir, { set: set.id, words, camera: cam, selected: person?.id ?? (thing || cam), ...(at || first ? { shot: at || first } : {}) })}
+                  onDo={(p) => arrange(p.steps, p.version)} />
           <section aria-label={tr("Cameras")}>
             <div className="rs-chips" role="group" aria-label={tr("Cameras")}>{set.cameras.map((c) => <button key={c.id} className="btn sm" aria-pressed={c.id === cam} onClick={() => setCam(c.id)}>{tr(c.name)}</button>)}
               {camera && <button className="btn sm ghost" disabled={locked} onClick={() => void go(async () => {
@@ -112,7 +130,10 @@ export function RealSets({ dir, shots, onClose }: { dir: string; shots: string[]
                 const next = await api.realSets<RealSet>("camera_set", dir, { set: set.id, ...copy, name: tr("Camera {n}", { n: set.cameras.length + 1 }) });
                 setSet(next); setCam(next.cameras[next.cameras.length - 1]?.id ?? cam);
               })}>{tr("Add a camera")}</button>}</div>
-            {view ? <img className="rs-view" src={api.mediaUrl(`${dir}/${view.file}`)} alt={tr("The view from the camera")} /> : <div className="rs-view rs-none dim">{tr("Drawing…")}</div>}
+            <div className="set-two">
+              {view ? <img className="rs-view" src={api.mediaUrl(`${dir}/${view.file}`)} alt={tr("The view from the camera")} /> : <div className="rs-view rs-none dim">{tr("Drawing…")}</div>}
+              <SetPlan items={planItems(set)} ghosts={look ? planItems(look) : undefined} room={planRoom(set)} selected={person?.id ?? (thing || cam)} disabled={locked || !!look} onSelect={pick} onPut={put} /></div>
+            {inside.map((x) => <p key={`${x.name}-${x.other}`} className="rs-warn" role="status">{tr("{name} and {other} are in the same spot.", { name: x.name, other: x.other })}</p>)}
             {view?.warnings.map((w) => <p key={w} className="rs-warn" role="status">{tr(w)}</p>)}
             {camera && <div className="box-fields" role="group" aria-label={tr("Move the camera")}>{CAMERA.map(([k, l, step]) => <Num key={`${cam}-${k}`} label={tr(l)} value={tidy(camera[k], step)} step={step} disabled={locked} onSave={(v) => void change("camera_set", { id: cam, [k]: v })} />)}</div>}
             <p className="dim">{tr("For a low shot, lower the height. Across is measured from the middle of the room, depth from the front wall.")}</p>

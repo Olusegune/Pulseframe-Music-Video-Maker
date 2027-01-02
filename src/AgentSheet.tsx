@@ -49,13 +49,13 @@ export function AgentSheet({ dir, onClose, onChanged, onChat }: { dir: string; o
     <Sheet onDismiss={onClose} label={t("Agent suggestions")}>
         <h2>{t("Agent suggestions")}</h2>
         <p className="sub">{t("An AI agent working on this project can only suggest. Nothing changes until you apply it, and applying is one step you can undo.")}</p>
+        {pending.map((p) => <SuggestionCard key={p.id} p={p} s={sug} dir={dir} />)}
         <div className="ag-where">
           <p><b>{t("Where do I talk to it?")}</b>{" "}{t("A connected program such as Claude is talked to in its own window, not here: type there, and what it suggests appears in this list. It cannot be handed pictures or files from there, so add those in Assets.")}</p>
           {onChat && <p>{t("To type inside PULSEFRAME, use Ask the director, the panel on the right. It uses the AI brain chosen in Settings.")}{" "}<button className="btn small" onClick={onChat}>{t("Open the panel")}</button></p>}
         </div>
         <p className="dim"><button className="link" onClick={() => { onClose(); window.dispatchEvent(new Event("pf-open-governance")); }}>{t("What every AI part may do, and what it has done")}</button></p>
         {list && !pending.length && <p className="dim">{t("Nothing is waiting for you.")}</p>}
-        {pending.map((p) => <SuggestionCard key={p.id} p={p} s={sug} dir={dir} />)}
         <details style={{ marginTop: 12 }}><summary className="dim">{t("Connect an AI program (Claude, ChatGPT, …)")}</summary><ConnectAI dir={dir} /></details>
         {past.length > 0 && <details style={{ marginTop: 12 }}><summary className="dim">{t("Earlier suggestions")}</summary>
           {past.map((p) => <div key={p.id} className="dim">{proposalText(p)}: {p.status === "stale" ? t("not applied, the shot had changed") : p.status}</div>)}</details>}

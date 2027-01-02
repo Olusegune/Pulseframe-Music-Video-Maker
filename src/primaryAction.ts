@@ -3,7 +3,7 @@ import { t } from "./i18n";
  * The one orange button of the Studio's top bar: the next thing to do on the way from song to film. Everything else the bar used to show at the same time (Autopilot, Select &
  * review, Approve keyframes, Render, Direct again, media...) lives in the Actions menu. Pure, so the choice can be tested.
  */
-export type PrimaryId = "direct" | "keyframes" | "render" | "setup" | "export";
+export type PrimaryId = "direct" | "approve" | "keyframes" | "render" | "setup" | "export";
 export type Primary = { id: PrimaryId; label: string; title: string };
 
 export function primaryAction(i: {
@@ -11,6 +11,7 @@ export function primaryAction(i: {
   directed: boolean;           // the Director has planned it
   described: number;           // shots that say what happens in them (a plan from a script or a Producer package has them without the Director; the song's own cut has none)
   next: string | null;         // the Golden Path's next step: song, plan, keyframes, video, export
+  pending?: number;            // shots with a keyframe made and none approved: looking at those is free, making more is not
   canRender: boolean;          // a provider key that can render video is connected
   toRender: number;            // shots that have no video yet and can be rendered
   shots: number;
@@ -18,6 +19,9 @@ export function primaryAction(i: {
   if (!i.hasPlan) return null;
   if ((!i.directed && i.described === 0) || i.next === "song" || i.next === "plan") {
     return { id: "direct", label: t("Direct My Video"), title: t("Plan every shot on the beat of the song (free)") };
+  }
+  if (i.next === "keyframes" && i.pending) {
+    return { id: "approve", label: i.pending === 1 ? t("Approve 1 keyframe") : t("Approve {n} keyframes", { n: i.pending }), title: t("They are made and waiting for you. See them and approve them (free), then go on") };
   }
   if (i.next === "keyframes") {
     return { id: "keyframes", label: t("Generate all keyframes"), title: t("Make a keyframe for every shot that has none, see the price first, review them on one sheet, then approve") };

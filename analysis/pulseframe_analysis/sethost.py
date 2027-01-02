@@ -69,3 +69,16 @@ def picture_source(d: str, data: dict) -> None:
 
 def plain(e: Exception) -> str:
     return f"The set could not be worked on ({type(e).__name__}: {str(e)[:200]}). Nothing was lost; try again."
+
+
+def ask_brain(system: str, message: str, schema: dict, name: str) -> dict:
+    """One question to the AI brain chosen in Settings, answered in the form of `schema`."""
+    from .director import DEFAULT_MODEL, openai_error, resolve_model
+    from .llm import client
+    try:
+        c = client()
+        r = c.responses.create(model=resolve_model(c, DEFAULT_MODEL), input=[{"role": "system", "content": system}, {"role": "user", "content": message}],
+                               text={"format": {"type": "json_schema", "name": name, "schema": schema, "strict": True}})
+        return json.loads(r.output_text)
+    except Exception as e:
+        raise SystemExit(openai_error(e)) from None

@@ -72,6 +72,15 @@ python -m pulseframe_analysis.agentapi apply <project> <id>
 python -m pulseframe_analysis.agentapi reject <project> <id>
 ```
 
+## Where to start: what's next
+
+`whats_next` (read) is the first tool to call. It gives the same six steps as the line above the player (song, plan, references, keyframes, video, export), how far along each is, the **one** next thing, **who** does it (the agent or the filmmaker) and with which tools, and which suggestions are still waiting for an answer. When an agent has suggested something, PULSEFRAME says so in the "what's next" line above the player.
+
+## 3D sets
+
+- **Read:** `list_sets`, `get_set` (the room in words and metres: who and what stands where, the cameras, which shot uses which) and `get_set_picture` (what one of its cameras sees, returned as a picture).
+- **Write (a proposal in the default mode):** `arrange_set` takes a list of steps in the words people use: put Ada `by` the door, `in_front`, `face` the camera. The exact spot is worked out from the real sizes, all the steps are done together or none, and one Undo takes them back. What cannot be done is refused at once, and a suggestion made before the set changed is not applied.
+
 ## Director's Cut and missing shots
 
 `directors_cut` (a `write` tool that is **always only a suggestion**, in every mode: you press Apply in PULSEFRAME) edits the whole film in a style from the footage it already has, keeps the film as it was as the version "Before Director's Cut", and never changes the song or the length. `missing_shots` (`read`) lists the shots that have no take with a price quote and spends nothing; filling them is `render_shots`, which still shows its price and waits for your Apply. See `docs/DIRECTORS_CUT.md`.

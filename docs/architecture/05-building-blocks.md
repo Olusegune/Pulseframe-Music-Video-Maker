@@ -85,7 +85,7 @@ The 165 or so modules fall into groups. This is a map, not a list; each module's
 | Review | `supervisor`, `performance_review`, `integrity`, `checkup`, `review`, `directors_review`, `handfix`, `lipsync_check` | find problems and decide what to do about them |
 | Shows | `show`, `show_script`, `show_finish`, `voices`, `dialogue`, `singers` | musicals and multi-song productions |
 | Project services | `library`, `versions`, `shothistory`, `projectlock`, `safe`, `packer`, `cleanup`, `planio`, `media` | storage rules: one writer, safe names, versions, trash, packing |
-| Agent | `agentapi` | typed tools over MCP; proposals; the local HTTP server |
+| Agent | `agentapi`, `agent_sets`, `agent_path` | typed tools over MCP; proposals; the local HTTP server; the tools for 3D sets; what comes next and who does it |
 | Support | `updates`, `diagnostics`, `proof`, `sample`, `guide` | update check, provider health, the sample project |
 
 Rules that hold across the engine: a name that comes from outside (a shot id typed in the app, written by an AI, read from an imported package) is never used as a file name without going through `safe.py`; a module that only needs the plan reads it through `planio.py` instead of loading the rendering engine; every module that changes a project file does so under the project lock.
