@@ -260,7 +260,7 @@ A person in a set is a plain standing figure, each in their own colour. It tells
 
 All of this is free and stays on your computer. The view is sent only when you make a shot's picture, at the usual price. Pictures already made are not changed; the shot says when its set has changed since. A shot with no set camera works as before, and you can switch the set off for one shot. The room's colours and materials come from your pictures and your words, so keep the place in the library too. When a shot looks from another angle, the place's picture is not sent whole, because the model would copy its angle: a film with a chosen art style leaves it out, and a film that matches its pictures sends small close-ups of it, for the colours and materials. Describing the materials in the shot's words helps too (a red woven basket, a patterned rug). The set guides the picture; the model can still get details wrong, so look before you approve.
 
-![A 3D set seen from a low camera, with the camera numbers, a move in the story and the camera each shot uses](img/sets-3d.png)
+![A 3D set seen from the front camera: a person standing by the door as a plain orange figure, with their place, direction and height, and the camera each shot uses](img/sets-3d.png)
 
 ### Reference pack: expressions, poses and more
 
