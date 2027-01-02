@@ -7,6 +7,7 @@
 - New: **the picture check compares a picture with its set**, so a person painted too big or a missing prop is caught. **Check again** repeats the check on a picture you already have.
 - New for AI agents: they can read, look at and suggest changes to a set, and ask **what comes next** and who does it.
 - When an AI agent has suggested something, PULSEFRAME now says so where it shows the next step.
+- Fixed: the orange button offered to pay for more keyframes when some were already made and waiting for you. It now says **Approve** first, which is free.
 - New: **people in a 3D set**. Stand someone from your film in the room, with a place, a direction and a height. They appear as a plain figure, and a shot they are in is painted with them at that spot and size. They can move during the story.
 - Fixed: with a person in the shot, furniture could come out looking like the set's plain blocks. The model is now told to take the style from your pictures, not from the set view.
 - The picture model is now told by name which things the camera sees, so a small one is less likely to be left out.

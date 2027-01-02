@@ -266,7 +266,7 @@ Except for **Say what you want**, all of this is free and stays on your computer
 
 **The picture check knows the set.** When a picture made from a set comes back, the check compares it with what the camera saw: who is there, how big they are, and whether anything is missing. **Check again** on the Keyframe tab repeats the check, for a picture made earlier or after you changed the set. It makes no new picture; it uses the AI brain, a cent or two at most.
 
-![A 3D set seen from the front camera: a person standing by the door as a plain orange figure, with their place, direction and height, and the camera each shot uses](img/sets-3d.png)
+![A 3D set: a sentence typed at the top with the changed room beside Do it, and below it the camera view and the plan you can drag things on](img/sets-3d.png)
 
 ### Reference pack: expressions, poses and more
 
