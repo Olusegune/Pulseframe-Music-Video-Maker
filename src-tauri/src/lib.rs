@@ -1213,7 +1213,7 @@ async fn library(app: AppHandle, dir: String, action: String, data: Option<Value
 /// 3D sets (pulseframe_analysis.worldlock): rooms with positions and cameras. Free and local: no key is given to the engine, nothing is sent or generated. Only actions that take no file path are offered.
 #[tauri::command]
 async fn real_sets(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
-    const ACTIONS: [&str; 13] = ["list", "get", "box_room", "camera_set", "camera_remove", "model_set", "model_remove", "event_set", "event_remove", "render", "undo", "redo", "set_remove"];
+    const ACTIONS: [&str; 15] = ["list", "get", "box_room", "camera_set", "camera_remove", "character_set", "character_remove", "model_set", "model_remove", "event_set", "event_remove", "render", "undo", "redo", "set_remove"];
     if !ACTIONS.contains(&action.as_str()) {
         return Err("Unknown action.".into());
     }

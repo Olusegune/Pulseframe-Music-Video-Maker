@@ -7,7 +7,7 @@ import pytest
 from PIL import Image
 
 from pulseframe_analysis import library, render, setview as app_setview, worldlock as app_worldlock
-from pulseframe_analysis.setkit import boxroom, setview, worldlock
+from pulseframe_analysis.setkit import boxroom, people, setview, worldlock
 
 ROOM = {"name": "Living room", "width": 7, "depth": 6, "door": {"wall": "back", "place": "right", "colour": "#2040c0"}, "window": {"wall": "back", "place": "left"},
         "pieces": [{"kind": "table", "across": 0, "depth": 3, "colour": "#e01010"}, {"kind": "item", "name": "Red basket", "across": 0, "depth": 3, "lift": 0.8}]}
@@ -210,7 +210,89 @@ def test_a_film_that_copies_its_look_sends_close_ups_for_another_angle(d):
     assert any("the place itself" in x for x in labels(sent(d)))      # from the same side the place picture is still sent whole
 
 
-def test_people_in_the_pictures_keep_the_films_own_look_words():
-    auto = {"id": "auto", "prompt": "Match the references", "avoid": ""}
-    assert setview.look_words(auto, [setview.LABEL, "Ada"]) == auto and setview.look_words({**auto, "id": "anime"}, [setview.LABEL])["prompt"] == auto["prompt"]
+def test_with_people_the_look_is_taken_from_them_and_not_from_the_set_views_blocks():
+    """Paid test, 2027-01-01: told to match every picture it was sent, the model painted the furniture as the set view's plain blocks."""
+    auto = {"id": "auto", "prompt": "Match the references", "avoid": "another style"}
+    said = setview.look_words(auto, [setview.LABEL, "Ada"])
+    assert "never the set view" in said["prompt"] and "another style" in said["avoid"] and "blocky" in said["avoid"]
+    assert setview.look_words(auto, ["Ada"]) == auto                                              # no set view: as before
+    assert setview.look_words({**auto, "id": "anime"}, [setview.LABEL, "Ada"])["prompt"] == auto["prompt"]
     assert setview.look_words(auto, [setview.LABEL])["prompt"].startswith("A finished film picture")
+
+
+def cast_in(d, shot, *names):
+    p = os.path.join(d, "directed.json")
+    plan = json.load(open(p, encoding="utf-8"))
+    next(s for s in plan["scenes"][0]["shots"] if s["id"] == shot)["performers"] = list(names)
+    json.dump(plan, open(p, "w", encoding="utf-8"))
+
+
+def view_of(d, shot):
+    v = setview.look_up(d, shot)
+    return v, np.asarray(Image.open(os.path.join(d, v["file"])).convert("RGB")).astype(int)
+
+
+def orange(a):
+    return (a[..., 0] > 150) & (a[..., 1] > 70) & (a[..., 1] < 180) & (a[..., 2] < 80) & (a[..., 0] - a[..., 1] > 50)
+
+
+def test_a_person_is_drawn_only_in_the_shots_they_are_in_and_the_words_say_who_they_are(d):
+    s = boxroom.build(d, ROOM)
+    for shot in SHOTS[:2]:
+        setview.camera(d, shot, s["id"], cam(s, "Front"))
+    before = setview.look_up(d, SHOTS[1])["fingerprint"]
+    cast_in(d, SHOTS[0], "Ada")
+    made = worldlock.character_set(d, s["id"], {"name": "ada ", "x": -1.8, "z": 4})
+    assert made["characters"][0]["height"] == 1.75 and made["cast"] == ["Ada"]
+    (v, a), (w, b) = view_of(d, SHOTS[0]), view_of(d, SHOTS[1])
+    assert orange(a).sum() > 2000 > 50 > orange(b).sum()
+    assert v["people"] == ["ada"] and "ada stands exactly where the plain orange figure is" in v["told"] and "facing the camera" in v["told"]
+    assert w["people"] == [] and "figure" not in w["told"] and "figure" not in v["words"]
+    assert before != setview.look_up(d, SHOTS[0])["fingerprint"]
+
+
+def test_a_figure_is_as_tall_as_the_person(d):
+    s = boxroom.build(d, {"width": 7, "depth": 6})
+    setview.camera(d, SHOTS[0], s["id"], cam(s, "Front"))
+    cast_in(d, SHOTS[0], "Ada")
+    tall = []
+    for h in (1.0, 2.0):
+        p = worldlock.get(d, s["id"])["characters"]
+        worldlock.character_set(d, s["id"], {**({"id": p[0]["id"]} if p else {"name": "Ada", "x": 0, "z": 5.8}), "height": h})
+        rows = np.nonzero(orange(view_of(d, SHOTS[0])[1]).any(axis=1))[0]
+        tall.append(rows.max() - rows.min())
+    assert 1.9 < tall[1] / tall[0] < 2.1
+
+
+def test_a_person_moves_and_turns_in_the_story(d):
+    s = boxroom.build(d, ROOM)
+    for shot in SHOTS[:2]:
+        setview.camera(d, shot, s["id"], cam(s, "Front"))
+        cast_in(d, shot, "Ada")
+    who = worldlock.character_set(d, s["id"], {"name": "Ada", "x": -2, "z": 4.5})["characters"][0]["id"]
+    worldlock.event_set(d, s["id"], {"shot": SHOTS[0], "character": who, "kind": "move", "to": {"x": 2, "z": 4.5, "facing": 90}})
+    (v, a), (w, b) = view_of(d, SHOTS[0]), view_of(d, SHOTS[1])
+    assert np.nonzero(orange(b))[1].mean() > np.nonzero(orange(a))[1].mean() + 200
+    assert "facing the camera" in v["told"] and "in profile, facing the left of the picture" in w["told"]
+
+
+@pytest.mark.parametrize("facing,yaw,said", [(0, 0, "facing the camera"), (180, 0, "facing away"), (90, 0, "facing the left"), (-90, 0, "facing the right"), (0, 180, "facing away"), (0, 90, "facing the right"), (-90, 90, "facing away"), (45, 0, "partly toward the camera, toward the left")])
+def test_which_way_someone_faces_is_said_as_the_camera_sees_it(facing, yaw, said):
+    assert said in people.faces(facing, {"yaw": yaw})
+
+
+def test_nobody_is_drawn_into_a_view_that_did_not_ask_for_people(d):
+    """Backgrounds and plates are made from these views."""
+    s = boxroom.build(d, ROOM)
+    worldlock.character_set(d, s["id"], {"name": "Ada", "x": -1.8, "z": 4})
+    count = lambda **k: orange(np.asarray(Image.open(os.path.join(d, worldlock.render(d, s["id"], {"camera": cam(s, "Front"), **k})["file"])).convert("RGB")).astype(int)).sum()
+    assert count() < 50 < 500 < count(people=True)
+
+
+def test_the_words_name_what_the_camera_sees_and_not_what_is_hidden(d):
+    room = {"width": 7, "depth": 6, "pieces": [{"kind": "item", "name": "Ball", "across": 0, "depth": 5, "lift": 1}, {"kind": "item", "name": "Lamp", "across": 2, "depth": 4, "lift": 1},
+                                               {"kind": "item", "name": "Big crate", "across": 0, "depth": 3, "width": 2, "height": 2, "depth_size": 1}]}
+    s = boxroom.build(d, room)
+    setview.camera(d, SHOTS[0], s["id"], cam(s, "Front"))
+    told = setview.look_up(d, SHOTS[0])["told"].split("no more than that: ")[1].split(";")[0]
+    assert "Lamp" in told and "Big crate" in told and "Ball" not in told and "wall" not in told

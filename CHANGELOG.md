@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- New: **people in a 3D set**. Stand someone from your film in the room, with a place, a direction and a height. They appear as a plain figure, and a shot they are in is painted with them at that spot and size. They can move during the story.
+- Fixed: with a person in the shot, furniture could come out looking like the set's plain blocks. The model is now told to take the style from your pictures, not from the set view.
+- The picture model is now told by name which things the camera sees, so a small one is less likely to be left out.
 - Fixed: after an update the home screen went on offering the version that had just been installed.
 
 ## 1.149.0: 3D sets
